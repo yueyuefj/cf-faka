@@ -64,8 +64,8 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
     ["Twitter", "https://cdn.simpleicons.org/x"], ["苹果", "https://cdn.simpleicons.org/apple"],
     ["Apple", "https://cdn.simpleicons.org/apple"], ["iCloud", "https://cdn.simpleicons.org/icloud"],
     ["谷歌", "https://cdn.simpleicons.org/google"], ["Google", "https://cdn.simpleicons.org/google"],
-    ["Gmail", "https://cdn.simpleicons.org/gmail"], ["hotmail", "https://cdn.simpleicons.org/gmail"],
-    ["Outlook", "https://cdn.simpleicons.org/gmail"], ["电报", "https://cdn.simpleicons.org/telegram"],
+    ["Gmail", "https://cdn.simpleicons.org/gmail"], ["hotmail", "https://cdn.jsdelivr.net/npm/simple-icons@v10/icons/microsoftoutlook.svg"],
+    ["Outlook", "https://cdn.jsdelivr.net/npm/simple-icons@v10/icons/microsoftoutlook.svg"], ["电报", "https://cdn.simpleicons.org/telegram"],
     ["Telegram", "https://cdn.simpleicons.org/telegram"],
   ];
   const autoCover = (name: string) => {
@@ -146,13 +146,22 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       for (let s = 0; s < missing.length; s += 6) {
         await Promise.all(missing.slice(s, s + 6).map(async (it) => {
           try {
-            const res = await fetch(`${base}/buy/${encodeURIComponent(it.ref)}`, {
-              headers: { accept: "text/html", "user-agent": "Mozilla/5.0" },
-              signal: AbortSignal.timeout(20_000),
-            });
-            if (!res.ok) return;
-            const html = await res.text();
-            const start = html.indexOf("商品详情");
+            let html = "";
+            for (let attempt = 0; attempt < 2 && !html; attempt++) {
+              try {
+                const res = await fetch(`${base}/buy/${encodeURIComponent(it.ref)}`, {
+                  headers: { accept: "text/html", "user-agent": "Mozilla/5.0" },
+                  signal: AbortSignal.timeout(20_000),
+                });
+                if (res.ok) html = await res.text();
+              } catch {}
+            }
+            if (!html) return;
+            let start = -1;
+            for (const kw of ["商品详情", "商品介绍", "产品详情", "详情介绍"]) {
+              start = html.indexOf(kw);
+              if (start >= 0) break;
+            }
             if (start < 0) return;
             let seg = html.slice(start + 4);
             const gt = seg.indexOf(">");
