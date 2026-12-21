@@ -202,7 +202,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             // 上游胶囊标题是内联样式，站内会剥离 style，转成 class 保留美化
             seg = seg.replace(/<(span|div|p|strong|b|font)([^>]*?)style="([^"]*)"([^>]*)>/gi, (m, tag, pre, style, post) =>
               /border-radius|background/i.test(style) ? `<${tag}${pre}class="dd-capsule"${post}>` : m);
-            seg = decodeEntities(seg);
+            seg = decodeEntities(decodeEntities(seg));
             if (seg.replace(/<[^>]*>/g, "").trim().length > 5) {
               it.description = seg.slice(0, 20000);
               it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")
