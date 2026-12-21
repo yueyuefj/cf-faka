@@ -1,12 +1,13 @@
 import { acgFakaPlugin } from "./plugins/acg-faka";
 import { cfFakaPlugin } from "./plugins/cf-faka";
+import { didipifaPlugin } from "./plugins/didipifa";
 import { dujiaoNextPlugin } from "./plugins/dujiao-next";
 import type { PluginContext, UpstreamAdapter, UpstreamPlugin } from "./types";
 
 /**
  * 已安装的货源插件。新增插件：在 plugins/ 下新建文件，导出一个 UpstreamPlugin，然后加到这里。
  */
-export const PLUGINS: UpstreamPlugin[] = [dujiaoNextPlugin, acgFakaPlugin, cfFakaPlugin];
+export const PLUGINS: UpstreamPlugin[] = [dujiaoNextPlugin, acgFakaPlugin, cfFakaPlugin, didipifaPlugin];
 
 export function getPlugin(id: string) {
   return PLUGINS.find((p) => p.id === id) || null;
