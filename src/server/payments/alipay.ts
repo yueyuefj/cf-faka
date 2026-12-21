@@ -45,11 +45,17 @@ export const alipayF2F: PaymentDriver = {
     if (!r || r.code !== "10000") throw new Error(`支付宝下单失败：${r?.sub_msg || r?.msg || "未知错误"}`);
     return { type: "qrcode", content: r.qr_code, url: r.qr_code };
   },
+  validate(cfg) {
+    if (!cfg.app_id?.trim()) throw new Error("请填写应用 APPID");
+    if (!cfg.private_key?.trim()) throw new Error("请填写应用私钥（RSA2）");
+    if (!cfg.alipay_public_key?.trim()) throw new Error("请填写支付宝公钥");
+  },
   async notify(cfg, req) {
+    if (!cfg.app_id?.trim() || !cfg.alipay_public_key?.trim()) return { ok: false, reply: "fail" };
     const p = await readParams(req);
     const ok = await rsaVerify(cfg.alipay_public_key, sortedQuery(p, ["sign", "sign_type"]), p.sign || "");
     if (!ok) return { ok: false, reply: "fail" };
-    if (p.app_id && p.app_id !== cfg.app_id) return { ok: false, reply: "fail" };
+    if (p.app_id !== cfg.app_id) return { ok: false, reply: "fail" };
     if (p.trade_status !== "TRADE_SUCCESS" && p.trade_status !== "TRADE_FINISHED") return { ok: false, reply: "success" };
     return { ok: true, orderNo: p.out_trade_no, tradeNo: p.trade_no, amount: toCents(p.total_amount), reply: "success" };
   },

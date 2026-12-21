@@ -297,4 +297,9 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (theme_id, path)
     )`,
   ],
+  // v8：安全修复——管理员 token 版本号（改密失效旧 token）、订单发货抢占时间戳
+  [
+    `ALTER TABLE admins ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE orders ADD COLUMN delivering_at INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];

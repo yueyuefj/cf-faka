@@ -94,7 +94,7 @@ export const STARTER_THEME: Record<string, string> = {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if page_title != shop.name %}{{ page_title }} - {% endif %}{{ shop.name }}</title>
-  <meta name="description" content="{{ page_description | escape }}">
+  <meta name="description" content="{{ page_description }}">
   {%- if shop.logo != blank %}<link rel="icon" href="{{ shop.logo }}">{% endif %}
   {%- case settings.font -%}
     {%- when 'serif' -%}{%- assign font_stack = '"Noto Serif SC", "Songti SC", Georgia, serif' -%}
@@ -129,7 +129,7 @@ export const STARTER_THEME: Record<string, string> = {
   "sections/header.liquid": f`<header class="site-header">
   <div class="container header-inner">
     <a href="/" class="brand">
-      {%- if shop.logo != blank -%}<img src="{{ shop.logo }}" alt="{{ shop.name | escape }}">{%- endif -%}
+      {%- if shop.logo != blank -%}<img src="{{ shop.logo }}" alt="{{ shop.name }}">{%- endif -%}
       <span>{{ shop.name }}</span>
     </a>
     {%- if section.settings.show_search -%}

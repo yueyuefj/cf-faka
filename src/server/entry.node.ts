@@ -89,6 +89,7 @@ const platform: Platform = {
     await t.sendMail({ from: smtp.from, to: msg.to, subject: msg.subject, html: msg.html });
   },
   waitUntil: (p) => void p.catch((e) => console.error(e)),
+  trustProxy: TRUST_PROXY,
   clientIp: (c) => {
     if (TRUST_PROXY) {
       const fwd = c.req.header("x-forwarded-for")?.split(",")[0].trim() || c.req.header("x-real-ip");

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, ImageInput, PageHeader, SimpleSelect } from "@/components/common";
-import { api } from "@/lib/api";
+import { api, setAdminToken } from "@/lib/api";
 import { useSite } from "@/lib/site";
 
 export default function SettingsPage() {
@@ -136,7 +136,7 @@ export default function SettingsPage() {
           <Field label="新密码"><Input type="password" value={pwd.new_password} onChange={(e) => setPwd({ ...pwd, new_password: e.target.value })} /></Field>
           <div className="sm:col-span-3">
             <Button variant="outline" onClick={async () => {
-              try { await api("/api/admin/password", { json: pwd }); toast.success("已修改"); setPwd({ ...pwd, old_password: "", new_password: "" }); } catch (e: any) { toast.error(e.message); }
+              try { const r = await api("/api/admin/password", { json: pwd }); if (r.token) setAdminToken(r.token); toast.success("已修改"); setPwd({ ...pwd, old_password: "", new_password: "" }); } catch (e: any) { toast.error(e.message); }
             }}>修改账号密码</Button>
           </div>
         </CardContent>

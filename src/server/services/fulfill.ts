@@ -67,17 +67,17 @@ async function fulfillAuto(platform: Platform, order: any, part: Part) {
   const got = await db.all<{ content: string }>(`SELECT content FROM cards WHERE order_id=? AND product_id=? AND option_id=? ORDER BY id`, [order.id, order.product_id, part.option_id]);
   if (got.length < part.quantity) {
     await db.run(`UPDATE cards SET status=0, order_id=NULL, sold_at=NULL WHERE order_id=? AND product_id=? AND option_id=?`, [order.id, order.product_id, part.option_id]);
-    return savePart(platform, part.id, { error: "库存不足，补货后点「尝试自动发货」" });
+    return savePart(platform, part.id, { status: "pending", error: "库存不足，补货后点「尝试自动发货」" });
   }
   await savePart(platform, part.id, { status: "delivered", content: got.map((c) => c.content).join("\n"), error: "" });
 }
 
 async function fulfillManual(platform: Platform, order: any, part: Part) {
-  if (part.attempts > 0) return; // 只扣一次库存
+  if (part.attempts > 0) return savePart(platform, part.id, { status: "pending", error: "等待人工发货" }); // 只扣一次库存
   const db = platform.db;
   if (part.option_id) await db.run(`UPDATE product_options SET manual_stock = MAX(manual_stock - ?, 0) WHERE id=?`, [part.quantity, part.option_id]);
   else await db.run(`UPDATE products SET manual_stock = MAX(manual_stock - ?, 0) WHERE id=?`, [part.quantity, order.product_id]);
-  await savePart(platform, part.id, { attempts: 1, error: "等待人工发货" });
+  await savePart(platform, part.id, { status: "pending", attempts: 1, error: "等待人工发货" });
 }
 
 /* ------------------------------ 上游货源 ------------------------------ */
@@ -127,14 +127,14 @@ async function fulfillUpstream(platform: Platform, order: any, part: Part) {
     }
     if (r.state === "pending") {
       await savePart(platform, p.id, {
-        binding_id: current.id, remote: r.remote, error: `${tag}上游已接单，等待发货`, attempts: p.attempts + 1,
+        status: "pending", binding_id: current.id, remote: r.remote, error: `${tag}上游已接单，等待发货`, attempts: p.attempts + 1,
         next_at: now() + BACKOFF[Math.min(p.attempts, BACKOFF.length - 1)], cost: r.cost ?? current.cost * p.quantity,
       });
       return;
     }
     if (r.state === "retry" && p.attempts < MAX_RETRY) {
       await savePart(platform, p.id, {
-        binding_id: current.id, remote: r.remote ?? p.remote, error: tag + r.error, attempts: p.attempts + 1,
+        status: "pending", binding_id: current.id, remote: r.remote ?? p.remote, error: tag + r.error, attempts: p.attempts + 1,
         next_at: now() + BACKOFF[Math.min(p.attempts, BACKOFF.length - 1)],
       });
       return;
@@ -143,8 +143,10 @@ async function fulfillUpstream(platform: Platform, order: any, part: Part) {
     if (/stock|库存/i.test(r.error)) await db.run(`UPDATE upstream_bindings SET stock=0 WHERE id=?`, [current.id]);
     tried.add(current.id);
     p = { ...p, binding_id: null, remote: "", attempts: 0, error: tag + r.error };
-    await savePart(platform, p.id, { binding_id: null, remote: "", attempts: 0, error: p.error, tried: [...tried].join(",") });
+    await savePart(platform, p.id, { status: "pending", binding_id: null, remote: "", attempts: 0, error: p.error, tried: [...tried].join(",") });
   }
+  // 循环次数耗尽仍未完成：恢复为 pending，等待下次重试
+  await savePart(platform, p.id, { status: "pending" });
 }
 
 /* ------------------------------ 汇总 ------------------------------ */
@@ -161,9 +163,24 @@ export async function fulfillParts(platform: Platform, order: any, product: any,
   for (const part of parts) {
     if (part.status === "delivered") continue;
     if (part.status === "failed" && !force) continue;
-    if (part.delivery_type === "auto") await fulfillAuto(platform, order, part);
-    else if (part.delivery_type === "manual") await fulfillManual(platform, order, part);
-    else if (part.delivery_type === "upstream" && (force || fresh || part.next_at <= now())) await fulfillUpstream(platform, order, part);
+    if (part.delivery_type === "upstream" && !force && !fresh && part.next_at > now()) continue;
+    // 原子抢占该部分的履约权，防止回调 / 定时任务 / 后台重试并发时重复占卡或重复采购；
+    // processing 超过 2 分钟视为抢占者已中断，可被接管
+    const claim = await db.run(
+      `UPDATE order_parts SET status='processing', updated_at=? WHERE id=?
+       AND (status IN ('pending','failed') OR (status='processing' AND updated_at < ?))`,
+      [now(), part.id, now() - 120_000],
+    );
+    if (claim.changes !== 1) continue;
+    try {
+      if (part.delivery_type === "auto") await fulfillAuto(platform, order, part);
+      else if (part.delivery_type === "manual") await fulfillManual(platform, order, part);
+      else if (part.delivery_type === "upstream") await fulfillUpstream(platform, order, part);
+    } catch (e) {
+      // 异常时恢复为 pending，避免部分卡在 processing
+      await savePart(platform, part.id, { status: "pending", error: String((e as any)?.message || e) }).catch(() => {});
+      throw e;
+    }
   }
 
   parts = await loadParts(platform, order.id);
@@ -216,8 +233,10 @@ async function quickPoll(platform: Platform, orderId: number, origin: string) {
 export async function processUpstreamQueue(platform: Platform, origin = "") {
   const rows = await platform.db.all<{ order_id: number }>(
     `SELECT DISTINCT p.order_id FROM order_parts p JOIN orders o ON o.id = p.order_id
-     WHERE p.status='pending' AND p.delivery_type='upstream' AND p.next_at <= ? AND o.status='paid' LIMIT 20`,
-    [now()],
+     WHERE p.delivery_type='upstream' AND o.status='paid'
+       AND ((p.status='pending' AND p.next_at <= ?) OR (p.status='processing' AND p.updated_at < ?))
+     LIMIT 20`,
+    [now(), now() - 120_000],
   );
   for (const { order_id } of rows) {
     const order = await platform.db.first<any>(`SELECT * FROM orders WHERE id=?`, [order_id]);

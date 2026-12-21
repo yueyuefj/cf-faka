@@ -43,7 +43,14 @@ export const epay: PaymentDriver = {
     const base = cfg.gateway.replace(/\/+$/, "").replace(/\/submit\.php$/, "");
     return { type: "redirect", url: `${base}/submit.php?${q.toString()}` };
   },
+  validate(cfg) {
+    if (!cfg.gateway?.trim()) throw new Error("请填写接口地址");
+    if (!cfg.pid?.trim()) throw new Error("请填写商户ID (pid)");
+    if (!cfg.key?.trim()) throw new Error("请填写商户密钥 (key)");
+  },
   async notify(cfg, req) {
+    // 密钥为空时签名可被任何人计算，必须拒绝（防伪造回调免费拿货）
+    if (!cfg.pid?.trim() || !cfg.key?.trim()) return { ok: false, reply: "channel not configured" };
     const p = await readParams(req);
     const expect = md5(sortedQuery(p, ["sign", "sign_type"]) + cfg.key);
     if (!p.sign || !timingSafeEqual(expect, p.sign.toLowerCase())) return { ok: false, reply: "sign error" };

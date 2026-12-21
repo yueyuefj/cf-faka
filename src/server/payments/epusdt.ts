@@ -29,7 +29,13 @@ export const epusdt: PaymentDriver = {
     if (data.status_code !== 200 || !data.data?.payment_url) throw new Error(`Epusdt 下单失败：${data.message || res.status}`);
     return { type: "redirect", url: data.data.payment_url };
   },
+  validate(cfg) {
+    if (!cfg.api_url?.trim()) throw new Error("请填写 Epusdt 地址");
+    if (!cfg.token?.trim()) throw new Error("请填写 API Token");
+  },
   async notify(cfg, req) {
+    // Token 为空时签名可被任何人计算，必须拒绝（防伪造回调免费拿货）
+    if (!cfg.token?.trim()) return { ok: false, reply: "fail" };
     const p = await readParams(req);
     const expect = md5(sortedQuery(p, ["signature"]) + cfg.token);
     if (!p.signature || !timingSafeEqual(expect, p.signature)) return { ok: false, reply: "fail" };

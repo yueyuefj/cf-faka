@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton, Empty, StatusBadge } from "@/components/common";
-import { api, fmtTime, rememberOrder, yuan } from "@/lib/api";
+import { api, fmtTime, recentOrders, rememberOrder, yuan } from "@/lib/api";
 import { useSite } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +39,8 @@ function Countdown({ to }: { to: number }) {
 export default function OrderPage() {
   const { no } = useParams();
   const [sp] = useSearchParams();
-  const token = sp.get("token") || "";
+  // 支付回跳地址不再带 token（防泄露给支付平台），从本机记录恢复
+  const token = sp.get("token") || recentOrders().find((o) => o.order_no === no)?.token || "";
   const { info } = useSite();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");

@@ -11,6 +11,7 @@ import { orderToken, timingSafeEqual } from "../services/auth";
 import { describeProduct, loadOptions, stockIndex, UNLIMITED } from "../services/catalog";
 import { isFail, placeOrder, publicOrder, queryOrders, refreshPending, startPayment, type ReqCtx } from "../services/checkout";
 import { getSettings, type Settings } from "../services/settings";
+import { sanitizeHtml } from "../services/sanitize";
 import { turnstileEnabled } from "../services/turnstile";
 import { escapeHtml, parseWholesale, toInt } from "../services/util";
 import {
@@ -26,9 +27,9 @@ const PREVIEW_COOKIE = "faka_theme_preview";
 
 /* ------------------------------ 预览 ------------------------------ */
 
-/** 后台生成的预览令牌（2 小时有效） */
+/** 后台生成的预览令牌（1 小时有效；经 URL 传播，尽量缩短窗口） */
 export async function previewToken(themeId: number, secret: string, embed: boolean) {
-  return sign({ role: "theme-preview", tid: themeId, embed: embed ? 1 : 0, exp: Math.floor(Date.now() / 1000) + 7200 }, secret, "HS256");
+  return sign({ role: "theme-preview", tid: themeId, embed: embed ? 1 : 0, exp: Math.floor(Date.now() / 1000) + 3600 }, secret, "HS256");
 }
 
 async function readPreview(token: string, secret: string) {
@@ -54,7 +55,7 @@ storefront.use("*", async (c, next) => {
     const s = await getSettings(c.get("platform").db);
     const p = await readPreview(tok, s.jwt_secret);
     if (p?.embed) return next();
-    if (p) setCookie(c, PREVIEW_COOKIE, tok, { path: "/", httpOnly: true, sameSite: "Lax", maxAge: 7200, secure: url.protocol === "https:" });
+    if (p) setCookie(c, PREVIEW_COOKIE, tok, { path: "/", httpOnly: true, sameSite: "Lax", maxAge: 3600, secure: url.protocol === "https:" });
   }
   // 去掉多余的前导斜杠，防止 //evil.com 形式的开放跳转
   return c.redirect("/" + url.pathname.replace(/^\/+/, "") + url.search, 302);
@@ -104,18 +105,19 @@ const esc = (v: unknown) => escapeHtml(String(v ?? ""));
 const deliveryLabel = (t: string) => (t === "manual" ? "manual" : "auto");
 
 function productDrop(p: any, d: ReturnType<typeof describeProduct>, category: any) {
-  const opt = (o: any) => ({ id: o.id, name: o.name, price: o.price, stock: o.stock, available: o.stock > 0, delivery_type: deliveryLabel(o.delivery_type) });
+  // Liquid 无自动转义：纯文本字段在此预转义（与 orderDrop 一致），富文本字段走白名单净化
+  const opt = (o: any) => ({ id: o.id, name: esc(o.name), price: o.price, stock: o.stock, available: o.stock > 0, delivery_type: deliveryLabel(o.delivery_type) });
   return {
     id: p.id,
     handle: String(p.id),
-    name: p.name,
-    title: p.name,
+    name: esc(p.name),
+    title: esc(p.name),
     url: `/product/${p.id}`,
-    summary: p.summary || "",
-    description: p.description ?? "",
-    cover: p.cover || "",
-    image: p.cover || "",
-    featured_image: p.cover || "",
+    summary: esc(p.summary || ""),
+    description: p.description ? sanitizeHtml(p.description) : "",
+    cover: esc(p.cover || ""),
+    image: esc(p.cover || ""),
+    featured_image: esc(p.cover || ""),
     price: d.price_from,
     price_min: d.price_from,
     price_max: d.price_to,
@@ -137,8 +139,8 @@ function productDrop(p: any, d: ReturnType<typeof describeProduct>, category: an
     wholesale: parseWholesale(p.wholesale || ""),
     min_qty: Math.max(1, p.min_qty || 1),
     max_qty: p.max_qty || 0,
-    input_label: p.input_label || "",
-    buy_prompt: p.buy_prompt || "",
+    input_label: esc(p.input_label || ""),
+    buy_prompt: sanitizeHtml(p.buy_prompt || ""),
   };
 }
 
@@ -164,7 +166,7 @@ async function loadCatalog(db: DB): Promise<Catalog> {
   ]);
   const categoryById = new Map<number, any>();
   const categories = cats.map((c) => {
-    const cat = { id: c.id, name: c.name, icon: c.icon, handle: String(c.id), url: `/category/${c.id}`, products: [] as ProductDrop[], products_count: 0 };
+    const cat = { id: c.id, name: esc(c.name), icon: esc(c.icon), handle: String(c.id), url: `/category/${c.id}`, products: [] as ProductDrop[], products_count: 0 };
     categoryById.set(c.id, cat);
     return cat;
   });
@@ -311,39 +313,44 @@ async function render(c: Context<AppEnv>, next: Next, a: Active, opts: PageOpts)
       page: { forms: opts.forms, turnstileSiteKey: turnstile ? s.turnstile_site_key : "" },
       section: sectionResolver(theme, catalog),
     };
+    const channelDrops = channels.map((ch) => ({ ...ch, name: esc(ch.name) }));
     const globalDefs = theme.schema.flatMap((g) => g.settings || []);
     const { sections: _ignored, ...globalValues } = theme.data;
     const globals: Record<string, unknown> = {
       shop: {
-        name: s.site_name,
-        description: s.site_description,
-        notice: s.site_notice,
-        footer: s.site_footer,
-        logo: s.logo,
+        name: esc(s.site_name),
+        description: esc(s.site_description),
+        notice: sanitizeHtml(s.site_notice),
+        footer: sanitizeHtml(s.site_footer),
+        logo: esc(s.logo),
         url: (s.site_url || requestOrigin(c)).replace(/\/+$/, ""),
         contact_type: s.contact_type,
         contact_is_email: s.contact_type === "email",
         order_expire_minutes: toInt(s.order_expire_minutes, 15),
         turnstile_enabled: turnstile,
-        payment_channels: channels,
+        payment_channels: channelDrops,
       },
       settings: resolveAll(globalDefs, { ...defaultsOf(globalDefs), ...globalValues }, catalog),
-      theme: { id: theme.id, name: theme.name, version: theme.version, author: theme.author },
+      theme: { id: theme.id, name: esc(theme.name), version: esc(theme.version), author: esc(theme.author) },
       categories: catalog.categories,
       collections: catalog.categories,
       products: catalog.products,
-      payment_channels: channels,
+      payment_channels: channelDrops,
       request: { path: url.pathname, page_type: opts.type, origin: url.origin, query, preview: !!a.preview },
       template: opts.template,
-      page_title: opts.title || s.site_name,
-      page_description: s.site_description,
+      page_title: opts.title || esc(s.site_name),
+      page_description: esc(s.site_description),
       content_for_header: head,
       ...opts.vars,
       [STATE_KEY]: state,
     };
     let html = await renderTheme(theme, opts.template, globals);
     if (a.preview) html = a.preview.embed ? injectEmbedLinks(html, a.preview.token) : injectBanner(html, theme.name);
-    return c.html(html, (opts.status ?? 200) as 200, { "cache-control": "no-store" });
+    // 预览令牌在 URL 中：禁止 Referer 外带，防止外链资源/点击把令牌泄露给第三方
+    return c.html(html, (opts.status ?? 200) as 200, {
+      "cache-control": "no-store",
+      ...(a.preview ? { "referrer-policy": "no-referrer" } : {}),
+    });
   } catch (e: any) {
     console.error(`theme ${theme.id} render ${opts.template} failed`, e);
     // 预览时直接显示错误，方便调试；正式启用的主题出错时回退到内置前台，保证商城可用
@@ -401,7 +408,7 @@ async function productPage(c: Context<AppEnv>, next: Next, a: Active, id: number
   const product = catalog.productById.get(id);
   if (!product) return notFound(c, next, a);
   const row = await db.first<{ description: string }>(`SELECT description FROM products WHERE id=?`, [id]);
-  const full = { ...product, description: row?.description || "" };
+  const full = { ...product, description: sanitizeHtml(row?.description || "") };
   return render(c, next, a, { type: "product", template: tpl, vars: { product: full }, forms, status, title: product.name, catalog });
 }
 
@@ -464,7 +471,7 @@ storefront.get("/search", async (c, next) => {
     type: "search",
     template: tpl,
     vars: { search: { terms: esc(q), performed: !!kw, results, results_count: results.length } },
-    title: q ? `搜索：${q}` : "搜索",
+    title: q ? `搜索：${esc(q)}` : "搜索",
     catalog,
   });
 });
@@ -506,7 +513,7 @@ async function queryPage(c: Context<AppEnv>, next: Next) {
   if (!a) return next();
   const tpl = pickTemplate(c, a.theme, "query");
   if (!tpl) return fallback(c, next);
-  const query: Record<string, unknown> = { performed: false, keyword: "", orders: [], need_password: 0, error: "" };
+  const query: Record<string, unknown> = { performed: false, keyword: "", orders: [], need_password: 0, masked: 0, error: "" };
   let status = 200;
   if (c.req.method === "POST") {
     const form = await c.req.formData();
@@ -521,6 +528,7 @@ async function queryPage(c: Context<AppEnv>, next: Next) {
     } else {
       query.orders = r.orders.map(orderDrop);
       query.need_password = r.need_password;
+      query.masked = r.masked;
     }
   }
   return render(c, next, a, {

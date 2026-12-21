@@ -1,6 +1,7 @@
 import type { Platform } from "../platform";
 import { buildInserts } from "../db";
 import { randomString } from "../services/settings";
+import { sniffImage } from "../services/util";
 
 export interface MigrateConn {
   host: string;
@@ -143,17 +144,52 @@ export function absUrl(base: string | undefined, path: string) {
   return `${b}${path.startsWith("/") ? "" : "/"}${path}`;
 }
 
+/** 图片地址是否指向私网/本机（防迁移时 SSRF 打内网与云元数据地址） */
+function isPrivateHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  if (h === "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")) return true;
+  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || a >= 224;
+}
+
 /** 下载远程图片到本系统存储，失败时返回原地址 */
 export async function localizeImage(ctx: Pick<Ctx, "platform" | "options">, url: string) {
   if (!ctx.options.downloadImages || !/^https?:\/\//i.test(url)) return url;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return url;
-    const type = res.headers.get("content-type") || "image/png";
-    if (!type.startsWith("image/")) return url;
-    const ext = (type.split("/")[1] || "png").split(";")[0].replace("jpeg", "jpg").replace(/[^a-z0-9]/g, "");
-    const key = `migrated/${randomString(16)}.${ext}`;
-    await ctx.platform.storage.put(key, await res.arrayBuffer(), type);
+    const target = new URL(url);
+    if (isPrivateHost(target.hostname)) return url;
+    // 不跟随重定向，防止公网地址跳转到内网；限大小流式读取，防超大文件打爆内存
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: "error" });
+    if (!res.ok || !res.body) return url;
+    const MAX = 5 * 1024 * 1024;
+    if (Number(res.headers.get("content-length") || 0) > MAX) return url;
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > MAX) {
+        await reader.cancel().catch(() => {});
+        return url;
+      }
+      chunks.push(value);
+    }
+    const data = new Uint8Array(size);
+    let off = 0;
+    for (const ch of chunks) {
+      data.set(ch, off);
+      off += ch.length;
+    }
+    // 按魔数识别真实类型；SVG 可内嵌脚本，一律不落地
+    const sniffed = sniffImage(data);
+    if (!sniffed) return url;
+    const key = `migrated/${randomString(16)}.${sniffed.ext}`;
+    await ctx.platform.storage.put(key, data.buffer as ArrayBuffer, sniffed.contentType);
     return `/uploads/${key}`;
   } catch {
     return url;

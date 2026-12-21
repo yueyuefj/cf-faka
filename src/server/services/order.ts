@@ -46,11 +46,30 @@ export async function orderLink(platform: Platform, origin: string, orderNo: str
  */
 export async function markPaid(platform: Platform, orderNo: string, tradeNo: string, origin: string) {
   const db = platform.db;
-  const r = await db.run(
-    `UPDATE orders SET status='paid', trade_no=?, paid_at=? WHERE order_no=? AND status IN ('pending','expired')`,
+  // 分两步抢占以区分订单此前状态：已过期订单的优惠券次数已被退回，迟付时需重新占用，避免同一张券反复使用
+  let r = await db.run(
+    `UPDATE orders SET status='paid', trade_no=?, paid_at=? WHERE order_no=? AND status='expired'`,
     [tradeNo || "", now(), orderNo],
   );
-  if (r.changes !== 1) return false;
+  const wasExpired = r.changes === 1;
+  if (!wasExpired) {
+    r = await db.run(
+      `UPDATE orders SET status='paid', trade_no=?, paid_at=? WHERE order_no=? AND status='pending'`,
+      [tradeNo || "", now(), orderNo],
+    );
+    if (r.changes !== 1) return false;
+  }
+  if (wasExpired) {
+    const o = await db.first<any>(`SELECT coupon_id, discount FROM orders WHERE order_no=?`, [orderNo]);
+    if (o?.coupon_id && o.discount > 0) {
+      const coupon = await db.first<any>(`SELECT remaining FROM coupons WHERE id=?`, [o.coupon_id]);
+      if (coupon && coupon.remaining >= 0) {
+        const c = await db.run(`UPDATE coupons SET remaining = remaining - 1 WHERE id=? AND remaining > 0`, [o.coupon_id]);
+        // 券已被用完时买家已按折扣价付款，仍正常发货，仅记录日志（损失上限为一次折扣）
+        if (c.changes !== 1) console.error(`coupon re-occupy failed for late-paid order ${orderNo}, coupon ${o.coupon_id} exhausted`);
+      }
+    }
+  }
   const result = await deliverOrder(platform, orderNo, origin);
   const order = await db.first<any>(`SELECT * FROM orders WHERE order_no=?`, [orderNo]);
   if (order) {
@@ -64,8 +83,29 @@ export async function markPaid(platform: Platform, orderNo: string, tradeNo: str
   return true;
 }
 
-/** 自动发货（手动发货商品会通知管理员） */
+/**
+ * 自动发货入口：先原子抢占发货权，防止回调 / 定时任务 / 后台重试并发时重复占用卡密或重复扣库存。
+ * 抢占带 2 分钟过期，进程中断后可由下一次重试接管。
+ */
 export async function deliverOrder(platform: Platform, orderNo: string, origin: string): Promise<{ ok: boolean; message: string }> {
+  const db = platform.db;
+  const order = await db.first<any>(`SELECT id, status FROM orders WHERE order_no=?`, [orderNo]);
+  if (!order) return { ok: false, message: "订单不存在" };
+  if (order.status !== "paid") return { ok: false, message: "订单状态不是待发货" };
+  const claimTs = now();
+  const claim = await db.run(
+    `UPDATE orders SET delivering_at=? WHERE id=? AND status='paid' AND delivering_at < ?`,
+    [claimTs, order.id, claimTs - 120_000],
+  );
+  if (claim.changes !== 1) return { ok: false, message: "发货处理中，请稍后重试" };
+  try {
+    return await deliverOrderInner(platform, orderNo, origin);
+  } finally {
+    await db.run(`UPDATE orders SET delivering_at=0 WHERE id=? AND delivering_at=?`, [order.id, claimTs]).catch(() => {});
+  }
+}
+
+async function deliverOrderInner(platform: Platform, orderNo: string, origin: string): Promise<{ ok: boolean; message: string }> {
   const db = platform.db;
   const order = await db.first<any>(`SELECT * FROM orders WHERE order_no=?`, [orderNo]);
   if (!order) return { ok: false, message: "订单不存在" };
@@ -150,19 +190,19 @@ export async function manualDeliver(platform: Platform, orderId: number, content
   platform.waitUntil(mailDelivery(platform, { ...order, delivery: content }, link));
 }
 
-/** 过期未支付订单，并退还优惠券次数 */
+/** 过期未支付订单，并退还优惠券次数（逐单原子抢占，与支付回调并发时不会重复退券） */
 export async function expireOrders(db: DB) {
   const ts = now();
   const rows = await db.all<{ id: number; coupon_id: number | null }>(
     `SELECT id, coupon_id FROM orders WHERE status='pending' AND expires_at > 0 AND expires_at < ? LIMIT 200`,
     [ts],
   );
-  if (!rows.length) return 0;
-  const stmts = rows.flatMap((o) => {
-    const s = [{ sql: `UPDATE orders SET status='expired' WHERE id=? AND status='pending'`, params: [o.id] as any[] }];
-    if (o.coupon_id) s.push({ sql: `UPDATE coupons SET remaining = remaining + 1 WHERE id=? AND remaining >= 0`, params: [o.coupon_id] });
-    return s;
-  });
-  await db.batch(stmts);
-  return rows.length;
+  let expired = 0;
+  for (const o of rows) {
+    const r = await db.run(`UPDATE orders SET status='expired' WHERE id=? AND status='pending'`, [o.id]);
+    if (r.changes !== 1) continue; // 已被支付回调抢先置为 paid，不退券
+    expired++;
+    if (o.coupon_id) await db.run(`UPDATE coupons SET remaining = remaining + 1 WHERE id=? AND remaining >= 0`, [o.coupon_id]);
+  }
+  return expired;
 }

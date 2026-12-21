@@ -13,7 +13,7 @@
  *     [data-faka-download="#选择器" data-filename="x.txt"]               下载文本
  *     [data-faka-recent-orders]                                          填充本机最近订单列表
  */
-export const RUNTIME_VERSION = "1";
+export const RUNTIME_VERSION = "2";
 
 export const RUNTIME_JS = String.raw`(function () {
   "use strict";
@@ -126,6 +126,17 @@ export const RUNTIME_JS = String.raw`(function () {
   }
 
   function init() {
+    // 支付回跳地址不再带订单 token：订单页无 token 时从本机记录恢复并补回地址
+    var m = location.pathname.match(/^\/order\/([^/]+)$/);
+    if (m && !new URLSearchParams(location.search).get("token")) {
+      var saved = recent().filter(function (o) { return o.order_no === decodeURIComponent(m[1]); })[0];
+      if (saved && saved.token) {
+        var u = new URL(location.href);
+        u.searchParams.set("token", saved.token);
+        location.replace(u.pathname + u.search + u.hash);
+        return;
+      }
+    }
     $$('form[data-faka-form="checkout"],form[data-faka-form="product"]').forEach(initCheckout);
     $$("[data-faka-order-poll]").forEach(initPoll);
     $$("[data-faka-countdown]").forEach(initCountdown);

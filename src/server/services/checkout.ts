@@ -74,6 +74,9 @@ export async function placeOrder(ctx: ReqCtx, body: OrderInput): Promise<{ order
   const { platform, ip } = ctx;
   const db = platform.db;
   const s = await getSettings(db);
+  // 下单频率限制：防脚本批量建待支付订单（填库、烧优惠券、耗尽链上收款金额尾数）
+  if (await hit(db, `po:ip:${ip}`, { max: 11, windowMs: 60_000, lockMs: 60_000 }))
+    return rateLimited(await lockedFor(db, [`po:ip:${ip}`]));
   const productId = toInt(body.product_id);
   const quantity = toInt(body.quantity, 1);
   const contact = String(body.contact || "").trim();
@@ -100,19 +103,31 @@ export async function placeOrder(ctx: ReqCtx, body: OrderInput): Promise<{ order
   const unit = sel.unit;
   const subtotal = unit * quantity;
   let discount = 0;
-  let couponId: number | null = null;
-  let couponCode = "";
+  let coupon: any = null;
   if (body.coupon) {
     const ipKey = `cp:ip:${ip}`;
     const wait = await lockedFor(db, [ipKey]);
     if (wait) return rateLimited(wait);
-    const coupon = await findCoupon(db, String(body.coupon), productId);
+    coupon = await findCoupon(db, String(body.coupon), productId);
     if (!coupon) {
       await hit(db, ipKey, rules(s).couponFails);
       return { error: "优惠码无效或已用完", status: 400 };
     }
     discount = coupon.type === "percent" ? Math.floor((subtotal * coupon.value) / 100) : coupon.value;
     discount = Math.min(discount, subtotal);
+  }
+  const total = subtotal - discount;
+
+  // 先校验支付通道，再占用优惠券：传无效通道下单不能把券烧掉
+  let channel: any = null;
+  if (total > 0) {
+    channel = await db.first<any>(`SELECT id, name FROM payment_channels WHERE id=? AND enabled=1`, [channelId]);
+    if (!channel) return { error: "请选择支付方式", status: 400 };
+  }
+
+  let couponId: number | null = null;
+  let couponCode = "";
+  if (coupon) {
     if (coupon.remaining > 0) {
       const r = await db.run(`UPDATE coupons SET remaining = remaining - 1 WHERE id=? AND remaining > 0`, [coupon.id]);
       if (r.changes !== 1) return { error: "优惠码已用完", status: 400 };
@@ -120,26 +135,25 @@ export async function placeOrder(ctx: ReqCtx, body: OrderInput): Promise<{ order
     couponId = coupon.id;
     couponCode = coupon.code;
   }
-  const total = subtotal - discount;
-
-  let channel: any = null;
-  if (total > 0) {
-    channel = await db.first<any>(`SELECT id, name FROM payment_channels WHERE id=? AND enabled=1`, [channelId]);
-    if (!channel) return { error: "请选择支付方式", status: 400 };
-  }
 
   const orderNo = genOrderNo();
   const expireMin = Math.max(1, toInt(s.order_expire_minutes, 15));
-  await db.run(
-    `INSERT INTO orders (order_no, product_id, product_name, quantity, unit_price, discount, total, coupon_id, coupon_code,
-      contact, query_password, buyer_input, channel_id, channel_name, status, ip, created_at, expires_at, options)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending', ?, ?, ?, ?)`,
-    [
-      orderNo, p.id, sel.label, quantity, unit, discount, total, couponId, couponCode,
-      contact, await hashQueryPassword(queryPassword, s.jwt_secret), buyerInput, channel?.id ?? null, channel?.name ?? "",
-      ip, now(), now() + expireMin * 60_000, sel.snapshot,
-    ],
-  );
+  try {
+    await db.run(
+      `INSERT INTO orders (order_no, product_id, product_name, quantity, unit_price, discount, total, coupon_id, coupon_code,
+        contact, query_password, buyer_input, channel_id, channel_name, status, ip, created_at, expires_at, options)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending', ?, ?, ?, ?)`,
+      [
+        orderNo, p.id, sel.label, quantity, unit, discount, total, couponId, couponCode,
+        contact, await hashQueryPassword(queryPassword, s.jwt_secret), buyerInput, channel?.id ?? null, channel?.name ?? "",
+        ip, now(), now() + expireMin * 60_000, sel.snapshot,
+      ],
+    );
+  } catch (e) {
+    // 订单没建起来就把刚占用的优惠券退回去
+    if (couponId && coupon.remaining > 0) await db.run(`UPDATE coupons SET remaining = remaining + 1 WHERE id=? AND remaining >= 0`, [couponId]).catch(() => {});
+    throw e;
+  }
   if (total === 0) await markPaid(platform, orderNo, "FREE", ctx.origin);
   return { order_no: orderNo, token: await orderToken(orderNo, s.jwt_secret), total, channel_id: channel?.id ?? null };
 }
@@ -164,14 +178,14 @@ export async function startPayment(ctx: ReqCtx, orderNo: string, channelId?: unk
   const driver = DRIVERS[channel.driver];
   if (!driver) return { error: "不支持的支付方式", status: 400 };
   const base = await siteBase(ctx);
-  const token = await orderToken(order.order_no, s.jwt_secret);
   try {
     const action = await driver.create(JSON.parse(channel.config || "{}"), {
       orderNo: order.order_no,
       amount: order.total,
       subject: `${order.product_name} x${order.quantity}`,
       notifyUrl: `${base}/api/pay/notify/${channel.id}`,
-      returnUrl: `${base}/order/${order.order_no}?token=${token}`,
+      // 回跳地址不带订单 token，避免 token 进入支付平台日志；买家浏览器本地已保存 token，订单页会自动恢复
+      returnUrl: `${base}/order/${order.order_no}`,
       ip: ctx.ip,
       siteName: s.site_name,
       db,
@@ -227,8 +241,16 @@ export async function publicOrder(db: DB, order: any, withSecret: boolean) {
   };
 }
 
-/** 按订单号或联系方式查询订单（带频率限制与失败锁定） */
-export async function queryOrders(ctx: ReqCtx, keyword: unknown, password: unknown): Promise<{ orders: any[]; need_password: number } | Fail> {
+/**
+ * 按订单号或联系方式查询订单（带频率限制与失败锁定）。
+ * 卡密保护：设了查询密码的订单必须密码正确；没设密码的订单只有凭订单号查询才返回卡密，
+ * 仅凭联系方式（邮箱等易泄露信息）查询时只返回脱敏状态，防止知道买家邮箱就查走全部卡密。
+ */
+export async function queryOrders(
+  ctx: ReqCtx,
+  keyword: unknown,
+  password: unknown,
+): Promise<{ orders: any[]; need_password: number; masked: number } | Fail> {
   const db = ctx.platform.db;
   const s = await getSettings(db);
   const r = rules(s);
@@ -247,6 +269,7 @@ export async function queryOrders(ctx: ReqCtx, keyword: unknown, password: unkno
   const rows = await db.all<any>(`SELECT * FROM orders WHERE order_no=? OR contact=? ORDER BY id DESC LIMIT 20`, [kw, kw]);
   const pwd = String(password || "");
   const authorized: any[] = [];
+  const maskedRows: any[] = [];
   let needPassword = 0;
   let wrongPassword = false;
   for (const o of rows) {
@@ -256,25 +279,31 @@ export async function queryOrders(ctx: ReqCtx, keyword: unknown, password: unkno
         needPassword++;
         if (pwd) wrongPassword = true;
       }
-    } else {
+    } else if (o.order_no === kw) {
+      // 凭订单号查询：订单号本身有足够随机熵，视为买家凭证
       authorized.push(o);
+    } else {
+      // 仅凭联系方式命中且订单没设查询密码：只给脱敏状态，不给卡密和 token
+      maskedRows.push(o);
     }
   }
 
   // 没找到、全部未通过、或密码错误都算一次失败（即使同一联系方式下有无需密码的订单，猜密码也会被计数）
-  const failed = rows.length === 0 || authorized.length === 0 || wrongPassword;
+  const failed = rows.length === 0 || (authorized.length === 0 && maskedRows.length === 0) || wrongPassword;
   if (failed) {
     const lockedIp = await hit(db, ipKey, r.queryFails);
     const lockedKw = await hit(db, kwKey, r.queryFails);
-    if ((lockedIp || lockedKw) && !authorized.length) return rateLimited(await lockedFor(db, [ipKey, kwKey]));
-  } else {
+    if ((lockedIp || lockedKw) && !authorized.length && !maskedRows.length) return rateLimited(await lockedFor(db, [ipKey, kwKey]));
+  } else if (authorized.length) {
     await reset(db, kwKey);
   }
 
   const orders = [];
   for (const o of authorized) orders.push(await publicOrder(db, o, true));
-  // 未通过验证的订单不返回任何详情，只告诉买家有几个订单需要密码
-  return { orders, need_password: needPassword };
+  for (const o of maskedRows) orders.push(await publicOrder(db, o, false));
+  orders.sort((a, b) => b.created_at - a.created_at);
+  // 未通过验证的订单不返回任何详情，只告诉买家有几个订单需要密码 / 需凭订单号查看
+  return { orders, need_password: needPassword, masked: maskedRows.length };
 }
 
 export const isFail = (r: unknown): r is Fail => !!r && typeof r === "object" && "error" in r && "status" in r;

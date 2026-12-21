@@ -18,16 +18,18 @@ export default function QueryPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<OrderBrief[] | null>(null);
   const [needPassword, setNeedPassword] = useState(0);
+  const [masked, setMasked] = useState(0);
   const recent = recentOrders();
 
   const search = async () => {
     if (!keyword.trim()) return toast.error("请输入订单号或联系方式");
     setLoading(true);
     try {
-      const r = await api<{ orders: OrderBrief[]; need_password: number }>("/api/orders/query", { json: { keyword: keyword.trim(), password } });
+      const r = await api<{ orders: OrderBrief[]; need_password: number; masked: number }>("/api/orders/query", { json: { keyword: keyword.trim(), password } });
       r.orders.forEach((o) => o.token && rememberOrder(o.order_no, o.token));
       setResult(r.orders);
       setNeedPassword(r.need_password || 0);
+      setMasked(r.masked || 0);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -46,7 +48,7 @@ export default function QueryPage() {
           <Field label="订单号 / 联系方式">
             <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} />
           </Field>
-          <Field label="查询密码" hint="下单时设置了查询密码才需要填写">
+          <Field label="查询密码" hint="下单时设置了查询密码才需要填写；没设密码的订单请用订单号查询查看卡密">
             <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} />
           </Field>
           <Button className="w-full" onClick={search} disabled={loading}>
@@ -62,6 +64,11 @@ export default function QueryPage() {
             {needPassword > 0 && (
               <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
                 还有 {needPassword} 个订单设置了查询密码，请输入正确的查询密码后再查询。多次输入错误会被暂时锁定。
+              </p>
+            )}
+            {masked > 0 && (
+              <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                有 {masked} 个订单未设置查询密码，为保护卡密安全，仅凭联系方式只能查看订单状态；请输入订单号查询即可查看卡密。
               </p>
             )}
             {result.length === 0 ? (needPassword ? null : <Empty>未找到订单</Empty>) : <OrderList orders={result} />}
@@ -110,7 +117,7 @@ function OrderList({ orders }: { orders: OrderBrief[] }) {
             {inner}
           </Link>
         ) : (
-          <div key={o.order_no} className="flex items-center justify-between gap-3 py-3 opacity-70" title="查询密码错误，无法查看详情">
+          <div key={o.order_no} className="flex items-center justify-between gap-3 py-3 opacity-70" title="凭订单号查询可查看详情">
             {inner}
           </div>
         );

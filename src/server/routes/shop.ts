@@ -8,6 +8,7 @@ import {
   checkCoupon, isFail, placeOrder, publicOrder, queryOrders, refreshPending, startPayment, type Fail, type OrderInput, type ReqCtx,
 } from "../services/checkout";
 import { getSettings, PUBLIC_KEYS } from "../services/settings";
+import { sanitizeHtml } from "../services/sanitize";
 import { turnstileEnabled } from "../services/turnstile";
 import { getPlugin, pluginContext } from "../upstream";
 import { fulfillParts } from "../services/fulfill";
@@ -21,8 +22,11 @@ export function clientIp(c: Context<any>) {
 
 export function requestOrigin(c: Context) {
   const url = new URL(c.req.url);
-  const proto = c.req.header("x-forwarded-proto") || url.protocol.replace(":", "");
-  const host = c.req.header("x-forwarded-host") || c.req.header("host") || url.host;
+  // 只有明确部署在可信反向代理之后（Docker 版 TRUST_PROXY=1）才信任 X-Forwarded-*，
+  // 否则攻击者可伪造主机名劫持支付回跳/回调地址。后台填了 site_url 时以 site_url 为准（见 checkout.siteBase）。
+  const trustProxy = !!(c.get("platform") as AppEnv["Variables"]["platform"]).trustProxy;
+  const proto = (trustProxy && c.req.header("x-forwarded-proto")?.split(",")[0].trim()) || url.protocol.replace(":", "");
+  const host = (trustProxy && c.req.header("x-forwarded-host")?.split(",")[0].trim()) || url.host;
   return `${proto}://${host}`;
 }
 
@@ -33,6 +37,9 @@ shop.get("/site", async (c) => {
   const s = await getSettings(db);
   const site: Record<string, string> = {};
   for (const k of PUBLIC_KEYS) site[k] = s[k];
+  // 公告/页脚是富文本，前端以 HTML 渲染：输出前白名单净化，防脚本注入
+  site.site_notice = sanitizeHtml(site.site_notice);
+  site.site_footer = sanitizeHtml(site.site_footer);
   site.turnstile_enabled = turnstileEnabled(s) ? "1" : "0";
   const channels = await db.all(`SELECT id, name, driver FROM payment_channels WHERE enabled=1 ORDER BY sort DESC, id`);
   return c.json({ site, channels });
@@ -79,6 +86,9 @@ shop.get("/products/:id", async (c) => {
   const { manual_stock, enabled, created_at, updated_at, upstream_id, upstream_ref, upstream_cost, upstream_stock, upstream_meta, ...rest } = p;
   return c.json({
     ...rest,
+    // 描述/购买提示可能来自上游同步或数据迁移，前端以 HTML 渲染：输出前白名单净化防存储型 XSS
+    description: sanitizeHtml(p.description),
+    buy_prompt: sanitizeHtml(p.buy_prompt),
     // 对买家隐藏货源细节：上游发货显示为自动发货
     delivery_type: p.delivery_type === "manual" ? "manual" : "auto",
     stock: d.stock,
@@ -167,10 +177,17 @@ shop.all("/pay/notify/:channelId", async (c) => {
     return c.json({ ok: true, confirmed: n });
   }
   if (!driver.notify) return c.text("notify not supported", 404);
+  // 已禁用的通道不接受回调（密钥泄露后禁用必须立即生效）；本地监听型通道无回调伪造面，不在此限
+  if (!channel.enabled) return c.text("channel disabled", 403);
   const result = await driver.notify(JSON.parse(channel.config || "{}"), c.req.raw);
   if (!result.ok || !result.orderNo) return c.text(result.reply);
   const order = await db.first<any>(`SELECT * FROM orders WHERE order_no=?`, [result.orderNo]);
   if (!order) return c.text("order not found", 404);
+  // 回调通道必须与订单下单时选择的通道一致，防止拿 A 通道的合法签名给 B 通道的订单付款
+  if (order.channel_id && order.channel_id !== channel.id) {
+    console.error(`channel mismatch for ${order.order_no}: order channel ${order.channel_id}, notify channel ${channel.id}`);
+    return c.text("channel mismatch", 400);
+  }
   if (result.amount !== undefined && result.amount + 1 < order.total) {
     console.error(`amount mismatch for ${order.order_no}: paid ${result.amount}, expect ${order.total}`);
     return c.text("amount mismatch", 400);

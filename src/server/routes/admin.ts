@@ -6,7 +6,7 @@ import { hashPassword, issueAdminToken, verifyAdminToken, verifyPassword } from 
 import { smtpFromSettings } from "../services/mail";
 import { deliverOrder, manualDeliver } from "../services/order";
 import { DEFAULT_SETTINGS, getSettings, randomString, saveSettings } from "../services/settings";
-import { now, toInt } from "../services/util";
+import { now, sniffImage, toInt } from "../services/util";
 import { insertRecords, migrationStep, migrationTest, wipeForMigration, type MigrateRequest } from "../migrate";
 import { clientIp, requestOrigin } from "./shop";
 import { hit, keyOf, lockedFor, lockMessage, reset, rules } from "../services/ratelimit";
@@ -69,7 +69,7 @@ admin.post("/login", async (c) => {
     `INSERT INTO rate_limits (key, count, window_start, locked_until) VALUES (?, 0, ?, ?) ON CONFLICT(key) DO UPDATE SET window_start=excluded.window_start, locked_until=excluded.locked_until`,
     [trustKey, Date.now(), Date.now() + 30 * 24 * 3600_000],
   );
-  return c.json({ token: await issueAdminToken(user.id, s.jwt_secret) });
+  return c.json({ token: await issueAdminToken(user.id, s.jwt_secret, user.token_version ?? 0) });
 });
 
 /* ---------------- 鉴权 ---------------- */
@@ -79,10 +79,14 @@ admin.use("*", async (c, next) => {
   if (p.endsWith("/setup-status") || p.endsWith("/setup") || p.endsWith("/login")) return next();
   const auth = c.req.header("authorization") || "";
   const token = auth.replace(/^Bearer\s+/i, "");
-  const s = await getSettings(c.get("platform").db);
-  const id = token ? await verifyAdminToken(token, s.jwt_secret) : null;
-  if (!id) return c.json({ error: "未登录" }, 401);
-  c.set("adminId", id);
+  const db = c.get("platform").db;
+  const s = await getSettings(db);
+  const verified = token ? await verifyAdminToken(token, s.jwt_secret) : null;
+  if (!verified) return c.json({ error: "未登录" }, 401);
+  // 管理员已被删除、或改密后 token 版本号已递增时，旧 token 立即失效
+  const adminRow = await db.first<any>(`SELECT token_version FROM admins WHERE id=?`, [verified.id]);
+  if (!adminRow || (adminRow.token_version ?? 0) !== verified.tv) return c.json({ error: "未登录" }, 401);
+  c.set("adminId", verified.id);
   return next();
 });
 
@@ -97,12 +101,16 @@ admin.post("/password", async (c) => {
   const user = await db.first<any>(`SELECT * FROM admins WHERE id=?`, [c.get("adminId")]);
   if (!user || !(await verifyPassword(String(old_password || ""), user.password_hash))) return c.json({ error: "原密码错误" }, 400);
   if (!new_password || String(new_password).length < 6) return c.json({ error: "新密码至少 6 位" }, 400);
-  await db.run(`UPDATE admins SET password_hash=?, username=? WHERE id=?`, [
+  // 递增 token 版本号：此前签发的所有 token（含其他设备）立即失效，当前会话换发新 token
+  const nextVersion = (user.token_version ?? 0) + 1;
+  await db.run(`UPDATE admins SET password_hash=?, username=?, token_version=? WHERE id=?`, [
     await hashPassword(String(new_password)),
     String(username || user.username).trim(),
+    nextVersion,
     user.id,
   ]);
-  return c.json({ ok: true });
+  const s = await getSettings(db);
+  return c.json({ ok: true, token: await issueAdminToken(user.id, s.jwt_secret, nextVersion) });
 });
 
 /* ---------------- 仪表盘 ---------------- */
@@ -413,8 +421,15 @@ admin.post("/channels", async (c) => {
   const b = await c.req.json<any>();
   if (!b.name) return c.json({ error: "名称不能为空" }, 400);
   if (!DRIVERS[b.driver]) return c.json({ error: "未知支付驱动" }, 400);
+  const enabled = b.id ? !!b.enabled : b.enabled !== false;
   try {
-    DRIVERS[b.driver].validate?.(b.config || {});
+    // 启用状态的通道必须填齐必填字段，防止建出空密钥通道被伪造回调；禁用状态允许先存草稿
+    if (enabled) {
+      for (const f of DRIVERS[b.driver].fields) {
+        if (f.required && !String(b.config?.[f.key] ?? "").trim()) throw new Error(`请填写${f.label}`);
+      }
+      DRIVERS[b.driver].validate?.(b.config || {});
+    }
   } catch (e: any) {
     return c.json({ error: e?.message || "配置有误" }, 400);
   }
@@ -465,11 +480,13 @@ admin.post("/upload", async (c) => {
   const form = await c.req.formData();
   const file = form.get("file");
   if (!file || typeof file === "string") return c.json({ error: "未选择文件" }, 400);
-  if (!file.type.startsWith("image/")) return c.json({ error: "仅支持图片" }, 400);
   if (file.size > 5 * 1024 * 1024) return c.json({ error: "图片不能超过 5MB" }, 400);
-  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
-  const key = `${new Date().toISOString().slice(0, 7)}/${randomString(16)}.${ext}`;
-  await c.get("platform").storage.put(key, await file.arrayBuffer(), file.type);
+  const data = await file.arrayBuffer();
+  // 按文件头魔数识别真实类型，不信任客户端声明的 MIME/扩展名；SVG 可内嵌脚本，一律拒绝
+  const sniffed = sniffImage(new Uint8Array(data));
+  if (!sniffed) return c.json({ error: "仅支持 PNG / JPG / GIF / WebP / AVIF / ICO / BMP 图片（不支持 SVG）" }, 400);
+  const key = `${new Date().toISOString().slice(0, 7)}/${randomString(16)}.${sniffed.ext}`;
+  await c.get("platform").storage.put(key, data, sniffed.contentType);
   return c.json({ url: `/uploads/${key}` });
 });
 
@@ -876,7 +893,8 @@ admin.post("/migrate/test", async (c) => {
   try {
     return c.json(await migrationTest(await c.req.json<MigrateRequest>()));
   } catch (e: any) {
-    return c.json({ error: `连接失败：${e?.message || e}` }, 400);
+    console.error("migrate test failed", e);
+    return c.json({ error: "连接失败，请检查数据库地址、账号与网络（详情见服务器日志）" }, 400);
   }
 });
 
@@ -895,7 +913,7 @@ admin.post("/migrate/import", async (c) => {
     return c.json({ written: await insertRecords(platform, step, b.records || [], b.options || {}) });
   } catch (e: any) {
     console.error("import failed", e);
-    return c.json({ error: `导入失败：${e?.message || e}` }, 400);
+    return c.json({ error: "导入失败（详情见服务器日志）" }, 400);
   }
 });
 
@@ -904,7 +922,7 @@ admin.post("/migrate/run", async (c) => {
     return c.json(await migrationStep(c.get("platform"), await c.req.json<MigrateRequest>()));
   } catch (e: any) {
     console.error("migrate failed", e);
-    return c.json({ error: `迁移失败：${e?.message || e}` }, 400);
+    return c.json({ error: "迁移失败（详情见服务器日志）" }, 400);
   }
 });
 

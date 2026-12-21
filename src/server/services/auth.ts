@@ -36,16 +36,17 @@ export function timingSafeEqual(a: string, b: string) {
   return r === 0;
 }
 
-export async function issueAdminToken(adminId: number, secret: string) {
+export async function issueAdminToken(adminId: number, secret: string, tokenVersion = 0) {
   const exp = Math.floor(Date.now() / 1000) + 7 * 24 * 3600;
-  return sign({ sub: adminId, role: "admin", exp }, secret, "HS256");
+  return sign({ sub: adminId, role: "admin", tv: tokenVersion, exp }, secret, "HS256");
 }
 
-export async function verifyAdminToken(token: string, secret: string): Promise<number | null> {
+/** 校验管理员 token，返回管理员 id 与签发时的 token 版本号（与 admins.token_version 比对，改密后旧 token 失效） */
+export async function verifyAdminToken(token: string, secret: string): Promise<{ id: number; tv: number } | null> {
   try {
     const payload = await verify(token, secret, "HS256");
     if (payload.role !== "admin") return null;
-    return Number(payload.sub);
+    return { id: Number(payload.sub), tv: Number(payload.tv ?? 0) };
   } catch {
     return null;
   }

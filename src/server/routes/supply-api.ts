@@ -4,6 +4,7 @@ import { getSettings } from "../services/settings";
 import { clientProducts, createSupplyOrder, sha256Hex, SupplyError, supplyOrderView, supplyPrice, type SupplyClient } from "../services/supply";
 import { describeProduct, loadOptions, stockIndex } from "../services/catalog";
 import { toInt } from "../services/util";
+import { sanitizeHtml } from "../services/sanitize";
 import { clientIp, requestOrigin } from "./shop";
 
 type SupplyEnv = AppEnv & { Variables: { client: SupplyClient } };
@@ -73,7 +74,7 @@ function productView(p: any, d: ReturnType<typeof describeProduct>, discount: nu
 async function views(db: any, client: SupplyClient, productId?: number) {
   const rows = await clientProducts(db, client, productId);
   const [stockOf, options] = await Promise.all([stockIndex(db), loadOptions(db, rows.map((r) => r.id))]);
-  return rows.map((p) => ({ ...productView(p, describeProduct(p, options.get(p.id) || [], stockOf), client.discount), description: p.description }));
+  return rows.map((p) => ({ ...productView(p, describeProduct(p, options.get(p.id) || [], stockOf), client.discount), description: sanitizeHtml(p.description) }));
 }
 
 supplyApi.get("/products", async (c) => {

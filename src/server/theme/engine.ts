@@ -236,6 +236,9 @@ function lookup(obj: any, key: string) {
 }
 
 function createLiquid(theme: LoadedTheme) {
+  // 不开全局 autoescape：content_for_layout / content_for_header / 商品描述等本身就是 HTML，
+  // 全局转义会把整页转义掉。约定改为数据侧预处理（见 storefront.ts）：纯文本字段预转义，
+  // 富文本字段（description / buy_prompt / notice / footer）经白名单净化后才进入模板。
   const liquid = new Liquid({
     fs: memoryFs(theme.files),
     root: [""],

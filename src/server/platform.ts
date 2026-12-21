@@ -51,6 +51,8 @@ export interface Platform {
   waitUntil(p: Promise<unknown>): void;
   /** 获取客户端真实 IP（各平台可信来源不同，不能直接信任任意请求头） */
   clientIp(c: { req: { header(name: string): string | undefined }; env?: any }): string;
+  /** 是否部署在可信反向代理之后（仅此时才信任 X-Forwarded-Host/Proto） */
+  trustProxy?: boolean;
 }
 
 export type AppEnv = {

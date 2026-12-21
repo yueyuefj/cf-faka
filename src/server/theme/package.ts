@@ -68,9 +68,23 @@ export function themeInfo(schemaText: string | undefined) {
 /** 解析上传的 zip 主题包 */
 export function readZip(buf: Uint8Array, fallbackName: string): ThemePackage {
   let entries: Record<string, Uint8Array>;
+  // 解压前用中央目录声明的解压后大小预检，防 zip bomb 先把内存打爆再查大小
+  let declaredTotal = 0;
+  let declaredCount = 0;
   try {
-    entries = unzipSync(buf, { filter: (f) => !f.name.endsWith("/") && !/(^|\/)(__MACOSX|\.DS_Store)/.test(f.name) });
-  } catch {
+    entries = unzipSync(buf, {
+      filter: (f) => {
+        if (f.name.endsWith("/") || /(^|\/)(__MACOSX|\.DS_Store)/.test(f.name)) return false;
+        declaredCount++;
+        declaredTotal += f.originalSize ?? 0;
+        if (declaredCount > LIMITS.files) throw new ThemeError(`文件数量超过 ${LIMITS.files} 个`);
+        if ((f.originalSize ?? 0) > LIMITS.assetBytes) throw new ThemeError(`${f.name} 超过 ${LIMITS.assetBytes / 1024 / 1024}MB`);
+        if (declaredTotal > LIMITS.totalBytes) throw new ThemeError(`主题总大小超过 ${LIMITS.totalBytes / 1024 / 1024}MB`);
+        return true;
+      },
+    });
+  } catch (e) {
+    if (e instanceof ThemeError) throw e;
     throw new ThemeError("无法读取压缩包，请上传 zip 格式的主题");
   }
   let names = Object.keys(entries);
