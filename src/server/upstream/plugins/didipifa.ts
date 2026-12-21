@@ -6,6 +6,23 @@ import { absUrl, HttpError, isTransient, yuanToCents, type PurchaseResult, type 
  * 幂等：request_id 永久唯一，同号重试返回原订单不重复扣款；系统传入的 orderNo
  * 已按（订单部分，货源）唯一，直接用作 request_id。
  */
+// 上游详情里常见命名实体（&middot; &ldquo; &yen; 等）站内会字面显示，抓取时解码；
+// 只解安全清单 + 数字实体（排除 <>&"'，防解出标签），&amp; 最后处理防二次解码
+const NAMED_ENTITIES: Record<string, string> = {
+  middot: "·", bull: "•", yen: "¥", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’",
+  hellip: "…", mdash: "—", ndash: "–", nbsp: " ", rarr: "→", larr: "←",
+  copy: "©", reg: "®", trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷",
+};
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&([a-z]+);/gi, (m, name) => NAMED_ENTITIES[String(name).toLowerCase()] ?? m)
+    .replace(/&#(\d+);/g, (m, n) => {
+      const cp = Number(n);
+      return cp > 31 && cp < 0x110000 && ![34, 38, 39, 60, 62].includes(cp) ? String.fromCodePoint(cp) : m;
+    })
+    .replace(/&amp;/g, "&");
+}
+
 export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): UpstreamAdapter {
   const base = baseUrl.replace(/\/+$/, "");
 
@@ -170,7 +187,9 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             let end = seg.length;
             for (const marker of ["立即购买", "加入购物车", "购买数量", "联系方式", "订单查询", "提示 ×", "提示×", "客服休息时段", "客服休息中", "滴滴批发网", "</body>"]) {
               const idx = seg.indexOf(marker);
-              if (idx > 60 && idx < end) end = idx;
+              // 「提示 ×」是人家页脚弹窗，详情再短也要切；其余标记防误切正文，保留 60 字门槛
+              const minIdx = marker.startsWith("提示") || marker.startsWith("客服休息") ? 0 : 60;
+              if (idx > minIdx && idx < end) end = idx;
             }
             seg = seg.slice(0, end)
               .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -183,10 +202,11 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             // 上游胶囊标题是内联样式，站内会剥离 style，转成 class 保留美化
             seg = seg.replace(/<(span|div|p|strong|b|font)([^>]*?)style="([^"]*)"([^>]*)>/gi, (m, tag, pre, style, post) =>
               /border-radius|background/i.test(style) ? `<${tag}${pre}class="dd-capsule"${post}>` : m);
-            seg = seg.replace(/&rarr;/g, "→").replace(/&larr;/g, "←").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+            seg = decodeEntities(seg);
             if (seg.replace(/<[^>]*>/g, "").trim().length > 5) {
               it.description = seg.slice(0, 20000);
-              it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/提示\s*×.*$/, "").trim().slice(0, 200);
+              it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")
+                .replace(/提示\s*×.*$/, "").replace(/\s*提示\s*$/, "").trim().slice(0, 200);
             }
           } catch {}
         }));
