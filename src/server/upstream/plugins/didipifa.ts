@@ -170,6 +170,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             // 去掉尾部未闭合的标签残片
             const lastLt = seg.lastIndexOf("<");
             if (lastLt > seg.lastIndexOf(">")) seg = seg.slice(0, lastLt).trim();
+            seg = seg.replace(/&rarr;/g, "→").replace(/&larr;/g, "←").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
             if (seg.replace(/<[^>]*>/g, "").trim().length > 20) {
               it.description = seg.slice(0, 20000);
               it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
