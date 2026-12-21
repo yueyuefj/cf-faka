@@ -57,7 +57,7 @@ export default function ProductsPage() {
       <PageHeader
         title="商品管理"
         desc="排序数字越大越靠前"
-        actions={<Button disabled={!cats?.length} onClick={() => setEdit(blank(cats?.[0]?.id))}><Plus />新建商品</Button>}
+        actions={<div className="flex gap-2"><Confirm title="清空全部商品？" description="将删除全部商品及未售出的卡密，订单记录保留。此操作不可恢复" onConfirm={async () => { const r = await api("/api/admin/products", { method: "DELETE" }); toast.success(`已清空 ${r.deleted ?? ""} 个商品`); reload(); }}><Button variant="destructive"><Trash2 />清空商品</Button></Confirm><Button disabled={!cats?.length} onClick={() => setEdit(blank(cats?.[0]?.id))}><Plus />新建商品</Button></div>}
       />
       {cats?.length === 0 && <p className="text-muted-foreground mb-4 text-sm">请先 <Link className="underline" to="/admin/categories">创建分类</Link></p>}
       <Card className="py-0">

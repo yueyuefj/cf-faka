@@ -242,6 +242,18 @@ admin.post("/products", async (c) => {
   return c.json({ id: r.lastId });
 });
 
+admin.delete("/products", async (c) => {
+  // 清空全部商品（与逐个删除语义一致：同时删未售出卡密，已售卡密与订单保留）
+  const db = c.get("platform").db;
+  const row = await db.first<any>(`SELECT COUNT(*) AS n FROM products`);
+  await db.batch([
+    { sql: `DELETE FROM cards WHERE status=0`, params: [] },
+    { sql: `DELETE FROM upstream_bindings`, params: [] },
+    { sql: `DELETE FROM products`, params: [] },
+  ]);
+  return c.json({ ok: true, deleted: row?.n ?? 0 });
+});
+
 admin.delete("/products/:id", async (c) => {
   const id = toInt(c.req.param("id"));
   await c.get("platform").db.batch([
