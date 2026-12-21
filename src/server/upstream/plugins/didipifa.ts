@@ -106,8 +106,15 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       for (let s = 0; s < missing.length; s += 8) {
         await Promise.all(missing.slice(s, s + 8).map(async (it) => {
           try {
-            const d = await req("GET", `/goods/${encodeURIComponent(it.ref)}`);
-            const desc = String(pick(d, ["description", "content", "detail", "intro", "desc"]) ?? "");
+            const raw = await req("GET", `/goods/${encodeURIComponent(it.ref)}`);
+            const d = raw?.goods || raw?.item || raw?.detail || raw;
+            let desc = String(pick(d, ["description", "content", "detail", "intro", "desc", "goods_desc", "goods_detail", "detail_html", "content_html", "description_html", "desc_html", "html", "info", "remark", "note", "instructions"]) ?? "");
+            if (!desc && d && typeof d === "object") {
+              // 字段名未知时兜底：取详情里最长的字符串（简介通常最长），排除名称和链接
+              for (const v of Object.values(d)) {
+                if (typeof v === "string" && v.length > 50 && v.length > desc.length && !/^https?:\/\/\S+$/.test(v.trim())) desc = v;
+              }
+            }
             if (desc) {
               it.description = desc;
               it.summary = desc.replace(/<[^>]*>/g, "").trim().slice(0, 200);
