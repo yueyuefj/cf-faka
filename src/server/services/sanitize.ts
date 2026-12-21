@@ -119,7 +119,9 @@ function renderAttrs(tag: string, attrSrc: string): string {
 export function sanitizeHtml(input: unknown): string {
   let html = String(input ?? "");
   // 切掉抓取时混入的上游页脚弹窗（提示/客服休息时段…）
-  const junk = html.indexOf("客服休息时段");
+  let junk = html.indexOf("客服休息时段");
+  const modal = html.indexOf("buy_prompt");
+  if (modal >= 0 && (junk < 0 || modal < junk)) junk = modal;
   if (junk >= 0) {
     const cut = html.lastIndexOf("提示", junk);
     let end = cut >= 0 && junk - cut < 600 ? cut : junk;
