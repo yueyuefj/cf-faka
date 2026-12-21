@@ -118,6 +118,11 @@ function renderAttrs(tag: string, attrSrc: string): string {
 
 export function sanitizeHtml(input: unknown): string {
   let html = String(input ?? "");
+  // 已存详情里的字面实体（&ldquo; 等）渲染时解码（双重编码也处理）
+  const ENT: Record<string, string> = { middot: "·", bull: "•", yen: "¥", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", hellip: "…", mdash: "—", ndash: "–", rarr: "→", larr: "←" };
+  for (let i = 0; i < 2; i++) {
+    html = html.replace(/&(?:amp;)?([a-z]+);/gi, (m, name) => ENT[String(name).toLowerCase()] ?? m);
+  }
   // 切掉抓取时混入的上游页脚弹窗（提示/客服休息时段…）
   let junk = html.indexOf("客服休息时段");
   const modal = html.indexOf("buy_prompt");
