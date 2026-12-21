@@ -33,6 +33,46 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
     return j.data ?? j;
   }
 
+
+  // API 不给封面图：按商品名里的国家/品牌自动配图（国旗用 flagcdn，品牌用 simpleicons）
+  const COVER_MAP: [string, string][] = [
+    ["美国", "https://flagcdn.com/w320/us.png"], ["韩国", "https://flagcdn.com/w320/kr.png"],
+    ["英国", "https://flagcdn.com/w320/gb.png"], ["印度尼西亚", "https://flagcdn.com/w320/id.png"], ["印度", "https://flagcdn.com/w320/in.png"],
+    ["日本", "https://flagcdn.com/w320/jp.png"], ["德国", "https://flagcdn.com/w320/de.png"],
+    ["法国", "https://flagcdn.com/w320/fr.png"], ["加拿大", "https://flagcdn.com/w320/ca.png"],
+    ["澳大利亚", "https://flagcdn.com/w320/au.png"], ["澳洲", "https://flagcdn.com/w320/au.png"],
+    ["俄罗斯", "https://flagcdn.com/w320/ru.png"], ["巴西", "https://flagcdn.com/w320/br.png"],
+    ["印尼", "https://flagcdn.com/w320/id.png"], ["印度尼西亚", "https://flagcdn.com/w320/id.png"],
+    ["越南", "https://flagcdn.com/w320/vn.png"], ["泰国", "https://flagcdn.com/w320/th.png"],
+    ["菲律宾", "https://flagcdn.com/w320/ph.png"], ["马来西亚", "https://flagcdn.com/w320/my.png"],
+    ["新加坡", "https://flagcdn.com/w320/sg.png"], ["香港", "https://flagcdn.com/w320/hk.png"],
+    ["台湾", "https://flagcdn.com/w320/tw.png"], ["中国", "https://flagcdn.com/w320/cn.png"],
+    ["土耳其", "https://flagcdn.com/w320/tr.png"], ["荷兰", "https://flagcdn.com/w320/nl.png"],
+    ["西班牙", "https://flagcdn.com/w320/es.png"], ["意大利", "https://flagcdn.com/w320/it.png"],
+    ["墨西哥", "https://flagcdn.com/w320/mx.png"], ["阿根廷", "https://flagcdn.com/w320/ar.png"],
+    ["乌克兰", "https://flagcdn.com/w320/ua.png"], ["波兰", "https://flagcdn.com/w320/pl.png"],
+    ["瑞典", "https://flagcdn.com/w320/se.png"], ["瑞士", "https://flagcdn.com/w320/ch.png"],
+    ["新西兰", "https://flagcdn.com/w320/nz.png"], ["南非", "https://flagcdn.com/w320/za.png"],
+    ["埃及", "https://flagcdn.com/w320/eg.png"], ["尼日利亚", "https://flagcdn.com/w320/ng.png"],
+    ["巴基斯坦", "https://flagcdn.com/w320/pk.png"], ["孟加拉", "https://flagcdn.com/w320/bd.png"],
+    ["缅甸", "https://flagcdn.com/w320/mm.png"], ["柬埔寨", "https://flagcdn.com/w320/kh.png"],
+    ["哈萨克", "https://flagcdn.com/w320/kz.png"], ["伊朗", "https://flagcdn.com/w320/ir.png"],
+    ["沙特", "https://flagcdn.com/w320/sa.png"], ["以色列", "https://flagcdn.com/w320/il.png"],
+    ["哥伦比亚", "https://flagcdn.com/w320/co.png"], ["智利", "https://flagcdn.com/w320/cl.png"],
+    ["秘鲁", "https://flagcdn.com/w320/pe.png"],
+    ["GPT", "https://cdn.simpleicons.org/openai"], ["推特", "https://cdn.simpleicons.org/x"],
+    ["Twitter", "https://cdn.simpleicons.org/x"], ["苹果", "https://cdn.simpleicons.org/apple"],
+    ["Apple", "https://cdn.simpleicons.org/apple"], ["iCloud", "https://cdn.simpleicons.org/icloud"],
+    ["谷歌", "https://cdn.simpleicons.org/google"], ["Google", "https://cdn.simpleicons.org/google"],
+    ["Gmail", "https://cdn.simpleicons.org/gmail"], ["hotmail", "https://cdn.simpleicons.org/microsoftoutlook"],
+    ["Outlook", "https://cdn.simpleicons.org/microsoftoutlook"], ["电报", "https://cdn.simpleicons.org/telegram"],
+    ["Telegram", "https://cdn.simpleicons.org/telegram"],
+  ];
+  const autoCover = (name: string) => {
+    for (const [kw, url] of COVER_MAP) if (name.includes(kw)) return url;
+    return "https://cdn.simpleicons.org/telegram";
+  };
+
   const pick = (o: any, keys: string[]) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null && o?.[k] !== "") return o[k];
     return undefined;
@@ -91,7 +131,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
           cost: yuanToCents(pick(p, ["wholesale_price", "agent_price", "cost_price", "price", "sale_price", "amount"])),
           stock,
           delivery: "auto",
-          cover: absUrl(base, String(pick(p, ["cover", "image", "img", "picture", "thumb"]) ?? "")),
+          cover: absUrl(base, String(pick(p, ["cover", "image", "img", "picture", "thumb"]) ?? "")) || autoCover(String(pick(p, ["name", "title", "goods_name"]) ?? "")),
           summary: desc.replace(/<[^>]*>/g, "").trim().slice(0, 200),
           description: desc,
           input_label: "",
