@@ -249,7 +249,10 @@ function Categories({ style, items, value, onChange }: { style: ProductsProps["c
     <div className="flex flex-wrap gap-2">
       {items.map((c) => (
         <button key={c.id} onClick={() => onChange(c.id)}
-          className={cn("rounded-full border px-4 py-1.5 text-sm transition-colors", value === c.id ? "bg-primary text-primary-foreground border-primary" : "hover:bg-accent")}>
+          style={value === c.id
+            ? { background: "linear-gradient(90deg,#3778DD,#498BEB)", color: "#FFFFFF", borderColor: "transparent" }
+            : { background: "#F4F7FF", color: "#2B4A7F", borderColor: "#DCE6F7" }}
+          className="rounded-full border px-4 py-1.5 text-sm font-medium transition-colors">
           {c.name}
         </button>
       ))}
