@@ -101,6 +101,21 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
           meta: { goods_id: Number(id) },
         });
       }
+      // 列表接口通常不带商品详情，逐个拉详情补描述（并发 8 个，失败跳过不影响同步）
+      const missing = items.filter((i) => !i.description);
+      for (let s = 0; s < missing.length; s += 8) {
+        await Promise.all(missing.slice(s, s + 8).map(async (it) => {
+          try {
+            const d = await req("GET", `/goods/${encodeURIComponent(it.ref)}`);
+            const desc = String(pick(d, ["description", "content", "detail", "intro", "desc"]) ?? "");
+            if (desc) {
+              it.description = desc;
+              it.summary = desc.replace(/<[^>]*>/g, "").trim().slice(0, 200);
+            }
+            if (!it.cover) it.cover = absUrl(base, String(pick(d, ["cover", "image", "img", "picture", "thumb"]) ?? ""));
+          } catch {}
+        }));
+      }
       return items;
     },
     purchase,

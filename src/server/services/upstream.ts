@@ -54,6 +54,13 @@ export async function syncSource(platform: Platform, src: SourceRow) {
           : { sql: `UPDATE products SET price=?, updated_at=? WHERE id=?`, params: [price, now(), b.product_id] },
       );
     }
+    // 上游有简介/详情/封面时同步到本地商品（空值不覆盖本地已有内容）
+    if (!b.option_id && (it.description || it.summary || it.cover)) {
+      stmts.push({
+        sql: `UPDATE products SET summary=CASE WHEN ?<>'' THEN ? ELSE summary END, description=CASE WHEN ?<>'' THEN ? ELSE description END, cover=CASE WHEN ?<>'' THEN ? ELSE cover END, updated_at=? WHERE id=?`,
+        params: [it.summary || "", it.summary || "", it.description || "", it.description || "", it.cover || "", it.cover || "", now(), b.product_id],
+      });
+    }
   }
   for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
   let balance = src.balance;
