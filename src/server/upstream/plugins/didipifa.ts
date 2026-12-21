@@ -77,7 +77,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
         const g = await req("GET", "/goods");
         const list: any[] = Array.isArray(g) ? g : g?.list || g?.items || g?.goods || [];
         const first = list[0] || {};
-        diag = ` listKeys=${Object.keys(first).join(",")}`;
+        diag = ` listKeys=${Object.keys(first).join(",")} first3=${list.slice(0, 3).map((x: any) => `${pick(x, ["id", "goods_id"])}:${pick(x, ["name", "title"])}`).join(" | ")}`;
         const id = pick(first, ["id", "goods_id"]);
         if (id !== undefined) {
           const det = await req("GET", `/goods/${encodeURIComponent(String(id))}`);
