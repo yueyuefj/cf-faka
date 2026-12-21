@@ -168,7 +168,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             const gt = seg.indexOf(">");
             if (gt >= 0 && gt < 200) seg = seg.slice(gt + 1);
             let end = seg.length;
-            for (const marker of ["立即购买", "加入购物车", "购买数量", "联系方式", "订单查询", "客服休息时段", "客服休息中", "滴滴批发网", "</body>"]) {
+            for (const marker of ["立即购买", "加入购物车", "购买数量", "联系方式", "订单查询", "提示 ×", "提示×", "客服休息时段", "客服休息中", "滴滴批发网", "</body>"]) {
               const idx = seg.indexOf(marker);
               if (idx > 60 && idx < end) end = idx;
             }
@@ -186,7 +186,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             seg = seg.replace(/&rarr;/g, "→").replace(/&larr;/g, "←").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
             if (seg.replace(/<[^>]*>/g, "").trim().length > 5) {
               it.description = seg.slice(0, 20000);
-              it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+              it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/提示\s*×.*$/, "").trim().slice(0, 200);
             }
           } catch {}
         }));
