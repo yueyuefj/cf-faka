@@ -64,8 +64,8 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
     ["Twitter", "https://cdn.simpleicons.org/x"], ["苹果", "https://cdn.simpleicons.org/apple"],
     ["Apple", "https://cdn.simpleicons.org/apple"], ["iCloud", "https://cdn.simpleicons.org/icloud"],
     ["谷歌", "https://cdn.simpleicons.org/google"], ["Google", "https://cdn.simpleicons.org/google"],
-    ["Gmail", "https://cdn.simpleicons.org/gmail"], ["hotmail", "https://cdn.simpleicons.org/microsoftoutlook"],
-    ["Outlook", "https://cdn.simpleicons.org/microsoftoutlook"], ["电报", "https://cdn.simpleicons.org/telegram"],
+    ["Gmail", "https://cdn.simpleicons.org/gmail"], ["hotmail", "https://cdn.simpleicons.org/gmail"],
+    ["Outlook", "https://cdn.simpleicons.org/gmail"], ["电报", "https://cdn.simpleicons.org/telegram"],
     ["Telegram", "https://cdn.simpleicons.org/telegram"],
   ];
   const autoCover = (name: string) => {
