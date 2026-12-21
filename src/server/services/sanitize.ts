@@ -117,7 +117,13 @@ function renderAttrs(tag: string, attrSrc: string): string {
 }
 
 export function sanitizeHtml(input: unknown): string {
-  const html = String(input ?? "");
+  let html = String(input ?? "");
+  // 切掉抓取时混入的上游页脚弹窗（提示/客服休息时段…）
+  const junk = html.indexOf("客服休息时段");
+  if (junk >= 0) {
+    const cut = html.lastIndexOf("提示", junk);
+    html = html.slice(0, cut >= 0 && junk - cut < 600 ? cut : junk);
+  }
   if (!html) return "";
   let out = "";
   const stack: string[] = [];
