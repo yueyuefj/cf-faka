@@ -111,14 +111,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       const d = await req("GET", "/account");
       const name = String(pick(d, ["username", "name", "nickname", "account", "email"]) ?? "");
       const bal = pick(d, ["balance", "money", "amount", "wallet_balance"]);
-      let diag = "";
-      try {
-        const res = await fetch(`${base}/buy/564`, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0" } });
-        const html = await res.text();
-        const kws = ["商品详情", "商品描述", "商品介绍", "产品详情", "格式账号", "不会用别买", "mail.chatai"];
-        diag = " " + kws.map((k) => `${k}:${html.indexOf(k)}`).join(" ") + ` len=${html.length}`;
-      } catch (e: any) { diag = ` diagErr=${e?.message ?? e}`; }
-      return { name: name + diag, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
+      return { name, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
     },
     async catalog() {
       const d = await req("GET", "/goods");
@@ -150,11 +143,11 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       }
       // API 不提供简介（只有 id/name/price/stock），从公开商品页抓「商品详情」补上
       const missing = items.filter((i) => !i.description);
-      for (let s = 0; s < missing.length; s += 6) {
-        await Promise.all(missing.slice(s, s + 6).map(async (it) => {
+      for (let s = 0; s < missing.length; s += 3) {
+        await Promise.all(missing.slice(s, s + 3).map(async (it) => {
           try {
             let html = "";
-            for (let attempt = 0; attempt < 2 && !html; attempt++) {
+            for (let attempt = 0; attempt < 3 && !html; attempt++) { if (attempt) await new Promise((r) => setTimeout(r, 800 * attempt));
               try {
                 const res = await fetch(`${base}/buy/${encodeURIComponent(it.ref)}`, {
                   headers: { accept: "text/html", "user-agent": "Mozilla/5.0" },
