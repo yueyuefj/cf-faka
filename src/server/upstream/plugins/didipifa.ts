@@ -111,17 +111,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       const d = await req("GET", "/account");
       const name = String(pick(d, ["username", "name", "nickname", "account", "email"]) ?? "");
       const bal = pick(d, ["balance", "money", "amount", "wallet_balance"]);
-      let diag = "";
-      try {
-        const res = await fetch(`${base}/buy/278`, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0" } });
-        const html = await res.text();
-        const start = html.indexOf("商品详情");
-        const seg = start >= 0 ? html.slice(start, start + 30000) : html.slice(0, 30000);
-        const classes = new Set<string>();
-        for (const m of seg.matchAll(/class="([^"]+)"/g)) m[1].split(/\s+/).forEach((c) => classes.add(c));
-        diag = ` classes=${[...classes].slice(0, 60).join(",")}`;
-      } catch (e: any) { diag = ` diagErr=${e?.message ?? e}`; }
-      return { name: name + diag, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
+      return { name, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
     },
     async catalog() {
       const d = await req("GET", "/goods");
@@ -180,6 +170,9 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             // 去掉尾部未闭合的标签残片
             const lastLt = seg.lastIndexOf("<");
             if (lastLt > seg.lastIndexOf(">")) seg = seg.slice(0, lastLt).trim();
+            // 上游胶囊标题是内联样式，站内会剥离 style，转成 class 保留美化
+            seg = seg.replace(/<(span|div|p|strong|b|font)([^>]*?)style="([^"]*)"([^>]*)>/gi, (m, tag, pre, style, post) =>
+              /border-radius|background/i.test(style) ? `<${tag}${pre}class="dd-capsule"${post}>` : m);
             seg = seg.replace(/&rarr;/g, "→").replace(/&larr;/g, "←").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
             if (seg.replace(/<[^>]*>/g, "").trim().length > 20) {
               it.description = seg.slice(0, 20000);
