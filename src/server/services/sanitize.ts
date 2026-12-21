@@ -122,7 +122,10 @@ export function sanitizeHtml(input: unknown): string {
   const junk = html.indexOf("客服休息时段");
   if (junk >= 0) {
     const cut = html.lastIndexOf("提示", junk);
-    html = html.slice(0, cut >= 0 && junk - cut < 600 ? cut : junk);
+    let end = cut >= 0 && junk - cut < 600 ? cut : junk;
+    const tagStart = html.lastIndexOf("<", end);
+    if (tagStart >= 0 && end - tagStart < 200) end = tagStart;
+    html = html.slice(0, end);
   }
   if (!html) return "";
   let out = "";
