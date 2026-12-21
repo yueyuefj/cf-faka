@@ -111,7 +111,14 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       const d = await req("GET", "/account");
       const name = String(pick(d, ["username", "name", "nickname", "account", "email"]) ?? "");
       const bal = pick(d, ["balance", "money", "amount", "wallet_balance"]);
-      return { name, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
+      let diag = "";
+      try {
+        const res = await fetch(`${base}/buy/564`, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0" } });
+        const html = await res.text();
+        const kws = ["商品详情", "商品描述", "商品介绍", "产品详情", "格式账号", "不会用别买", "mail.chatai"];
+        diag = " " + kws.map((k) => `${k}:${html.indexOf(k)}`).join(" ") + ` len=${html.length}`;
+      } catch (e: any) { diag = ` diagErr=${e?.message ?? e}`; }
+      return { name: name + diag, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
     },
     async catalog() {
       const d = await req("GET", "/goods");
