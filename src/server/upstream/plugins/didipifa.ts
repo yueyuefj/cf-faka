@@ -71,23 +71,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       const d = await req("GET", "/account");
       const name = String(pick(d, ["username", "name", "nickname", "account", "email"]) ?? "");
       const bal = pick(d, ["balance", "money", "amount", "wallet_balance"]);
-      // 临时诊断：看详情接口到底返回哪些字段
-      let diag = "";
-      try {
-        const g = await req("GET", "/goods");
-        const list: any[] = Array.isArray(g) ? g : g?.list || g?.items || g?.goods || [];
-        const first = list[0] || {};
-        diag = ` listKeys=${Object.keys(first).join(",")} first3=${list.slice(0, 3).map((x: any) => `${pick(x, ["id", "goods_id"])}:${pick(x, ["name", "title"])}`).join(" | ")}`;
-        const id = pick(first, ["id", "goods_id"]);
-        if (id !== undefined) {
-          const det = await req("GET", `/goods/${encodeURIComponent(String(id))}`);
-          const dd = det?.goods || det?.item || det;
-          diag += ` detailKeys=${dd && typeof dd === "object" ? Object.keys(dd).join(",") : typeof det}`;
-        }
-      } catch (e: any) {
-        diag = ` diagErr=${e?.message || e}`;
-      }
-      return { name: name + diag, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
+      return { name, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
     },
     async catalog() {
       const d = await req("GET", "/goods");
@@ -117,25 +101,39 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
           meta: { goods_id: Number(id) },
         });
       }
-      // 列表接口通常不带商品详情，逐个拉详情补描述（并发 8 个，失败跳过不影响同步）
+      // API 不提供简介（只有 id/name/price/stock），从公开商品页抓「商品详情」补上
       const missing = items.filter((i) => !i.description);
-      for (let s = 0; s < missing.length; s += 8) {
-        await Promise.all(missing.slice(s, s + 8).map(async (it) => {
+      for (let s = 0; s < missing.length; s += 6) {
+        await Promise.all(missing.slice(s, s + 6).map(async (it) => {
           try {
-            const raw = await req("GET", `/goods/${encodeURIComponent(it.ref)}`);
-            const d = raw?.goods || raw?.item || raw?.detail || raw;
-            let desc = String(pick(d, ["description", "content", "detail", "intro", "desc", "goods_desc", "goods_detail", "detail_html", "content_html", "description_html", "desc_html", "html", "info", "remark", "note", "instructions"]) ?? "");
-            if (!desc && d && typeof d === "object") {
-              // 字段名未知时兜底：取详情里最长的字符串（简介通常最长），排除名称和链接
-              for (const v of Object.values(d)) {
-                if (typeof v === "string" && v.length > 50 && v.length > desc.length && !/^https?:\/\/\S+$/.test(v.trim())) desc = v;
-              }
+            const res = await fetch(`${base}/buy/${encodeURIComponent(it.ref)}`, {
+              headers: { accept: "text/html", "user-agent": "Mozilla/5.0" },
+              signal: AbortSignal.timeout(20_000),
+            });
+            if (!res.ok) return;
+            const html = await res.text();
+            const start = html.indexOf("商品详情");
+            if (start < 0) return;
+            let seg = html.slice(start + 4);
+            const gt = seg.indexOf(">");
+            if (gt >= 0 && gt < 200) seg = seg.slice(gt + 1);
+            let end = seg.length;
+            for (const marker of ["立即购买", "加入购物车", "购买数量", "联系方式", "订单查询", "</body>"]) {
+              const idx = seg.indexOf(marker);
+              if (idx > 200 && idx < end) end = idx;
             }
-            if (desc) {
-              it.description = desc;
-              it.summary = desc.replace(/<[^>]*>/g, "").trim().slice(0, 200);
+            seg = seg.slice(0, end)
+              .replace(/<script[\s\S]*?<\/script>/gi, "")
+              .replace(/<style[\s\S]*?<\/style>/gi, "")
+              .replace(/<form[\s\S]*?<\/form>/gi, "")
+              .trim();
+            // 去掉尾部未闭合的标签残片
+            const lastLt = seg.lastIndexOf("<");
+            if (lastLt > seg.lastIndexOf(">")) seg = seg.slice(0, lastLt).trim();
+            if (seg.replace(/<[^>]*>/g, "").trim().length > 20) {
+              it.description = seg.slice(0, 20000);
+              it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
             }
-            if (!it.cover) it.cover = absUrl(base, String(pick(d, ["cover", "image", "img", "picture", "thumb"]) ?? ""));
           } catch {}
         }));
       }
