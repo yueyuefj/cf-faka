@@ -143,7 +143,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       }
       // API 不提供简介（只有 id/name/price/stock），从公开商品页抓「商品详情」补上
       // Worker 单次请求子请求数有限：随机顺序+每轮最多抓 40 个，多同步几次补齐
-      const missing = items.filter((i) => !i.description).sort(() => Math.random() - 0.5).slice(0, 40);
+      const missing = items.filter((i) => !i.description).sort(() => Math.random() - 0.5).slice(0, 90);
       for (let s = 0; s < missing.length; s += 3) {
         await Promise.all(missing.slice(s, s + 3).map(async (it) => {
           try {
