@@ -183,7 +183,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
             seg = seg.replace(/<(span|div|p|strong|b|font)([^>]*?)style="([^"]*)"([^>]*)>/gi, (m, tag, pre, style, post) =>
               /border-radius|background/i.test(style) ? `<${tag}${pre}class="dd-capsule"${post}>` : m);
             seg = seg.replace(/&rarr;/g, "→").replace(/&larr;/g, "←").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
-            if (seg.replace(/<[^>]*>/g, "").trim().length > 20) {
+            if (seg.replace(/<[^>]*>/g, "").trim().length > 5) {
               it.description = seg.slice(0, 20000);
               it.summary = seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
             }
