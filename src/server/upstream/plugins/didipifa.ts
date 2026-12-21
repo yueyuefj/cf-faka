@@ -71,7 +71,23 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       const d = await req("GET", "/account");
       const name = String(pick(d, ["username", "name", "nickname", "account", "email"]) ?? "");
       const bal = pick(d, ["balance", "money", "amount", "wallet_balance"]);
-      return { name, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
+      // 临时诊断：看详情接口到底返回哪些字段
+      let diag = "";
+      try {
+        const g = await req("GET", "/goods");
+        const list: any[] = Array.isArray(g) ? g : g?.list || g?.items || g?.goods || [];
+        const first = list[0] || {};
+        diag = ` listKeys=${Object.keys(first).join(",")}`;
+        const id = pick(first, ["id", "goods_id"]);
+        if (id !== undefined) {
+          const det = await req("GET", `/goods/${encodeURIComponent(String(id))}`);
+          const dd = det?.goods || det?.item || det;
+          diag += ` detailKeys=${dd && typeof dd === "object" ? Object.keys(dd).join(",") : typeof det}`;
+        }
+      } catch (e: any) {
+        diag = ` diagErr=${e?.message || e}`;
+      }
+      return { name: name + diag, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
     },
     async catalog() {
       const d = await req("GET", "/goods");
