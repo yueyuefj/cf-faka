@@ -111,7 +111,23 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
       const d = await req("GET", "/account");
       const name = String(pick(d, ["username", "name", "nickname", "account", "email"]) ?? "");
       const bal = pick(d, ["balance", "money", "amount", "wallet_balance"]);
-      return { name, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
+      let diag = "";
+      try {
+        const res = await fetch(`${base}/buy/564`, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0" } });
+        const html = await res.text();
+        const start = html.indexOf("商品详情");
+        let seg = html.slice(start + 4);
+        const gt = seg.indexOf(">");
+        if (gt >= 0 && gt < 200) seg = seg.slice(gt + 1);
+        let end = seg.length;
+        for (const marker of ["立即购买", "加入购物车", "购买数量", "联系方式", "订单查询", "</body>"]) {
+          const idx = seg.indexOf(marker);
+          if (idx > 200 && idx < end) end = idx;
+        }
+        seg = seg.slice(0, end).replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<form[\s\S]*?<\/form>/gi, "").trim();
+        diag = ` segLen=${seg.length} text=${seg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)}`;
+      } catch (e: any) { diag = ` diagErr=${e?.message ?? e}`; }
+      return { name: name + diag, balance: bal === undefined ? "?" : `¥${Number(bal).toFixed(2)}` };
     },
     async catalog() {
       const d = await req("GET", "/goods");

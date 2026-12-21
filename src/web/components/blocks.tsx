@@ -205,7 +205,7 @@ function ProductsBlock({ p, theme, catalog, loading }: { p: ProductsProps; theme
     return list;
   }, [catalog, cat, kw, fixed, p.category, p.limit]);
 
-  const gridCls = p.cardStyle === "list" ? "grid grid-cols-1 gap-3 md:grid-cols-2" : cn("grid gap-4", MOBILE_COLS[p.mobileColumns], COLS[p.columns]);
+  const gridCls = p.cardStyle === "list" ? "grid grid-cols-1 gap-3" : cn("grid gap-4", MOBILE_COLS[p.mobileColumns], COLS[p.columns]);
   const showTabs = !fixed && p.showCategories;
 
   return (
