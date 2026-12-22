@@ -53,6 +53,9 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
 
   // API 不给封面图：按商品名里的国家/品牌自动配图（国旗用 flagcdn，品牌用 simpleicons）
   const COVER_MAP: [string, string][] = [
+    ["GPT", "https://upload.wikimedia.org/wikipedia/commons/0/04/ChatGPT_logo.svg"],
+    ["谷歌", "https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"],
+    ["Google", "https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"],
     ["美国", "https://flagcdn.com/w320/us.png"], ["韩国", "https://flagcdn.com/w320/kr.png"],
     ["英国", "https://flagcdn.com/w320/gb.png"], ["印度尼西亚", "https://flagcdn.com/w320/id.png"], ["印度", "https://flagcdn.com/w320/in.png"],
     ["日本", "https://flagcdn.com/w320/jp.png"], ["德国", "https://flagcdn.com/w320/de.png"],
