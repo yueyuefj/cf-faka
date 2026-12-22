@@ -40,8 +40,12 @@ export async function syncSource(platform: Platform, src: SourceRow) {
     if (!it) {
       missing++;
       stmts.push({ sql: `UPDATE upstream_bindings SET available=0, stock=0, updated_at=? WHERE id=?`, params: [now(), b.id] });
+      // 上游下架自动隐藏本地商品（选项绑定不动商品本身）
+      if (!b.option_id) stmts.push({ sql: `UPDATE products SET enabled=0, updated_at=? WHERE id=?`, params: [now(), b.product_id] });
       continue;
     }
+    // 上游重新上架：之前因下架被隐藏的恢复显示（手动下架的不动：其绑定 available 一直为 1）
+    if (!b.option_id && !b.available) stmts.push({ sql: `UPDATE products SET enabled=1, updated_at=? WHERE id=?`, params: [now(), b.product_id] });
     stmts.push({
       sql: `UPDATE upstream_bindings SET name=?, cost=?, stock=?, available=?, meta=?, updated_at=? WHERE id=?`,
       params: [it.name, it.cost, it.stock, it.available ? 1 : 0, JSON.stringify(it.meta), now(), b.id],
