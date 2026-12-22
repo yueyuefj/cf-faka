@@ -287,7 +287,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
         <Card className="flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">
           {cover("size-14 shrink-0 rounded-md")}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 className="truncate text-sm font-medium">{p.name}</h3>
+            <h3 className="truncate text-sm font-normal">{p.name}</h3>
             
             <div className="flex flex-wrap items-end justify-between gap-x-2">{price}{soldOut ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">已售罄</span> : <span className="text-muted-foreground text-xs whitespace-nowrap">{meta}</span>}</div>
           </div>
