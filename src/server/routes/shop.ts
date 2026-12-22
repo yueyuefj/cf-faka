@@ -54,8 +54,8 @@ shop.get("/catalog", async (c) => {
   const [categories, products, stockOf, options] = await Promise.all([
     db.all(`SELECT id, name, icon FROM categories WHERE enabled=1 ORDER BY sort DESC, id`),
     db.all<any>(
-      `SELECT id, category_id, name, summary, cover, price, original_price, delivery_type, manual_stock, sales, wholesale
-       FROM products WHERE enabled=1 ORDER BY sort DESC, id`,
+      `SELECT id, category_id, name, summary, cover, price, original_price, delivery_type, manual_stock, sales, wholesale, featured
+       FROM products WHERE enabled=1 ORDER BY featured DESC, sort DESC, id`,
     ),
     stockIndex(db),
     loadOptions(db),

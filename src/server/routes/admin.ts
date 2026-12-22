@@ -226,6 +226,7 @@ admin.post("/products", async (c) => {
     wholesale: String(b.wholesale || ""),
     input_label: String(b.input_label || ""),
     sort: toInt(b.sort),
+    featured: b.featured ? 1 : 0,
     enabled: b.enabled === false || b.enabled === 0 ? 0 : 1,
     updated_at: now(),
   };

@@ -18,7 +18,7 @@ import { useAsync } from "@/lib/use-async";
 interface Product {
   id?: number; category_id: number; category_name?: string; name: string; summary: string; description: string; cover: string;
   price: number; original_price: number; delivery_type: string; manual_stock: number; min_qty: number; max_qty: number;
-  buy_prompt: string; wholesale: string; input_label: string; sort: number; enabled: number | boolean; stock?: number; sales?: number;
+  buy_prompt: string; wholesale: string; input_label: string; sort: number; featured?: number | boolean; enabled: number | boolean; stock?: number; sales?: number;
   price_from?: number; price_to?: number; option_count?: number; addon_count?: number; binding_count?: number;
 }
 
@@ -26,7 +26,7 @@ type Form = Omit<Product, "price" | "original_price"> & { price: string; origina
 
 const blank = (category_id = 0): Form => ({
   category_id, name: "", summary: "", description: "", cover: "", price: "", original_price: "", delivery_type: "auto",
-  manual_stock: 0, min_qty: 1, max_qty: 0, buy_prompt: "", wholesale: "", input_label: "", sort: 0, enabled: 1,
+  manual_stock: 0, min_qty: 1, max_qty: 0, buy_prompt: "", wholesale: "", input_label: "", sort: 0, featured: 0, enabled: 1,
 });
 
 export default function ProductsPage() {
@@ -138,7 +138,7 @@ export default function ProductsPage() {
               <Field label="买家附加输入（可选）" hint="例如“充值账号”，填写后买家下单时必须填写">
                 <Input value={edit.input_label} onChange={(e) => set("input_label", e.target.value)} />
               </Field>
-              <div className="flex items-center gap-3 sm:col-span-2"><Switch checked={!!edit.enabled} onCheckedChange={(v) => set("enabled", v)} />上架</div>
+              <div className="flex items-center gap-6 sm:col-span-2"><span className="flex items-center gap-3"><Switch checked={!!edit.enabled} onCheckedChange={(v) => set("enabled", v)} />上架</span><span className="flex items-center gap-3"><Switch checked={!!edit.featured} onCheckedChange={(v) => set("featured", v)} />推荐（分类内置顶）</span></div>
             </div>
           )}
           <DialogFooter><Button onClick={save} disabled={saving}>保存</Button></DialogFooter>

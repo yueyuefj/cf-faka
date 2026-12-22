@@ -302,4 +302,8 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE admins ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE orders ADD COLUMN delivering_at INTEGER NOT NULL DEFAULT 0`,
   ],
+  // v9：商品推荐（分类内优先展示）
+  [
+    `ALTER TABLE products ADD COLUMN featured INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];

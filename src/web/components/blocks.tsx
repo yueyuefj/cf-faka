@@ -19,7 +19,7 @@ import { PREVIEW_LAYOUT, PREVIEW_SELECT, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 export interface CatalogProduct {
-  id: number; category_id: number; name: string; summary: string; cover: string; price: number; original_price: number;
+  id: number; category_id: number; featured?: number; name: string; summary: string; cover: string; price: number; original_price: number;
   delivery_type: string; sales: number; stock: number; has_wholesale: boolean; has_options?: boolean; price_to?: number;
 }
 export interface Catalog {
@@ -293,7 +293,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
         <Card className="flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">
           {cover("size-14 shrink-0 rounded-md")}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 className="truncate text-sm font-normal">{p.name}</h3>
+            <h3 className="truncate text-sm font-normal">{p.featured ? <span className="mr-1.5 rounded bg-orange-500 px-1.5 py-0.5 text-[11px] font-bold text-white">推荐</span> : null}{p.name}</h3>
             
             <div className="flex flex-wrap items-end justify-between gap-x-2">{price}{soldOut ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">已售罄</span> : <span className="text-muted-foreground text-xs whitespace-nowrap">{meta}</span>}</div>
           </div>
