@@ -290,7 +290,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
   if (layout.cardStyle === "list")
     return (
       <Link to={`/product/${p.id}`} className={cn("group", soldOut && "opacity-60")}>
-        <Card className="relative flex-row items-center gap-3 overflow-hidden p-2.5 transition-shadow group-hover:shadow-md">{p.featured ? <span className="absolute top-0 right-0 z-10 rounded-bl-lg bg-gradient-to-r from-orange-500 to-red-500 px-2 py-0.5 text-[11px] font-bold text-white shadow">推荐</span> : null}
+        <Card className="relative flex-row items-center gap-3 overflow-hidden p-2.5 transition-shadow group-hover:shadow-md">{p.featured ? <span className="absolute top-0 right-0 z-10 flex items-center gap-1 rounded-bl-xl bg-gradient-to-r from-red-600 to-red-500 py-1 pr-2.5 pl-2 text-xs font-bold text-white shadow-md"><svg viewBox="0 0 24 24" className="size-4 -rotate-12" fill="none"><path d="M4 16c3-7 8-11 14-12-1 3-1 5 1 7-4 2-9 4-15 5Z" fill="#fff" opacity=".95"/><rect x="3" y="15.5" width="15" height="3.6" rx="1.8" fill="#fff"/><circle cx="19.5" cy="12" r="2.4" fill="#fff"/></svg>推荐</span> : null}
           {cover("size-14 shrink-0 rounded-md")}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="truncate text-sm font-normal">{p.name}</h3>
