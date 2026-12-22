@@ -174,12 +174,12 @@ function NoticeBlock({ p }: { p: NoticeProps }) {
   if (!html) return <Placeholder>公告内容为空（不会在前台显示）</Placeholder>;
   if (p.style === "banner")
     return (
-      <div className="rounded-3xl bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F] shadow-[0_10px_30px_rgba(79,172,254,0.25)]">
+      <div className="rounded-3xl bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F] shadow-[0_4px_14px_rgba(79,172,254,0.18)]">
         <div className="prose-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
       </div>
     );
   return (
-    <div className="rounded-3xl bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F] shadow-[0_10px_30px_rgba(79,172,254,0.25)]">
+    <div className="rounded-3xl bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F] shadow-[0_4px_14px_rgba(79,172,254,0.18)]">
       <div className="prose-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
