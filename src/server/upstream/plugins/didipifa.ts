@@ -53,7 +53,7 @@ export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): 
 
   // API 不给封面图：按商品名里的国家/品牌自动配图（国旗用 flagcdn，品牌用 simpleicons）
   const COVER_MAP: [string, string][] = [
-    ["苹果", "https://cdn.simpleicons.org/apple"], ["Apple", "https://cdn.simpleicons.org/apple"],
+    ["苹果", "https://cdn.simpleicons.org/apple"], ["Apple", "https://cdn.simpleicons.org/apple"], ["ID】", "https://cdn.simpleicons.org/apple"],
     ["GPT", "https://upload.wikimedia.org/wikipedia/commons/0/04/ChatGPT_logo.svg"],
     ["谷歌", "https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"],
     ["Google", "https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"],
