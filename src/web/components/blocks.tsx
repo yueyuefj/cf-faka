@@ -223,7 +223,13 @@ function ProductsBlock({ p, theme, catalog, loading }: { p: ProductsProps; theme
       ) : products.length === 0 ? (
         <Empty>暂无商品</Empty>
       ) : (
-        <div className={gridCls}>{products.map((x) => <ProductItem key={x.id} p={x} theme={theme} layout={p} />)}</div>
+        <div className="space-y-6">{(catalog?.categories || []).map((c) => { const items = products.filter((x) => x.category_id === c.id); if (!items.length) return null; return (
+          <div key={c.id} className="space-y-3">
+            <h3 className="flex items-center gap-2 text-base font-semibold text-[#2B4A7F]"><span className="h-4 w-1 rounded bg-[#3778DD]" />{c.name}<span className="text-muted-foreground text-xs font-normal">{items.length} 件</span></h3>
+            <div className={gridCls}>{items.map((x) => <ProductItem key={x.id} p={x} theme={theme} layout={p} />)}</div>
+          </div>); })}
+          {(() => { const rest = products.filter((x) => !(catalog?.categories || []).some((c) => c.id === x.category_id)); return rest.length ? <div className={gridCls}>{rest.map((x) => <ProductItem key={x.id} p={x} theme={theme} layout={p} />)}</div> : null; })()}
+        </div>
       )}
     </section>
   );
