@@ -116,6 +116,13 @@ function renderAttrs(tag: string, attrSrc: string): string {
   return out;
 }
 
+const ENTITIES: Record<string, string> = { middot: "·", bull: "•", yen: "¥", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", hellip: "…", mdash: "—", ndash: "–", rarr: "→", larr: "←" };
+export function cleanSummary(input: unknown): string {
+  let s = String(input ?? "");
+  for (let i = 0; i < 2; i++) s = s.replace(/&(?:amp;)?([a-z]+);/gi, (m, name) => ENTITIES[String(name).toLowerCase()] ?? m);
+  return s.replace(/\s*提示\s*×\s*$/, "").trim();
+}
+
 export function sanitizeHtml(input: unknown): string {
   let html = String(input ?? "");
   // 已存详情里的字面实体（&ldquo; 等）渲染时解码（双重编码也处理）

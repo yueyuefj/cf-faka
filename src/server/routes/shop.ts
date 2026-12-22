@@ -8,7 +8,7 @@ import {
   checkCoupon, isFail, placeOrder, publicOrder, queryOrders, refreshPending, startPayment, type Fail, type OrderInput, type ReqCtx,
 } from "../services/checkout";
 import { getSettings, PUBLIC_KEYS } from "../services/settings";
-import { sanitizeHtml } from "../services/sanitize";
+import { sanitizeHtml, cleanSummary } from "../services/sanitize";
 import { turnstileEnabled } from "../services/turnstile";
 import { getPlugin, pluginContext } from "../upstream";
 import { fulfillParts } from "../services/fulfill";
@@ -66,6 +66,7 @@ shop.get("/catalog", async (c) => {
       const d = describeProduct({ ...p, manual_stock }, options.get(p.id) || [], stockOf);
       return {
         ...p,
+        summary: cleanSummary(p.summary),
         delivery_type: p.delivery_type === "manual" ? "manual" : "auto",
         has_wholesale: !!wholesale,
         has_options: d.singles.length + d.addons.length > 0,
@@ -87,6 +88,7 @@ shop.get("/products/:id", async (c) => {
   return c.json({
     ...rest,
     // 描述/购买提示可能来自上游同步或数据迁移，前端以 HTML 渲染：输出前白名单净化防存储型 XSS
+    summary: cleanSummary(p.summary),
     description: sanitizeHtml(p.description),
     buy_prompt: sanitizeHtml(p.buy_prompt),
     // 对买家隐藏货源细节：上游发货显示为自动发货
