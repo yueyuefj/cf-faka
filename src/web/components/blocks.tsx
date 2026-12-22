@@ -289,7 +289,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="truncate font-medium">{p.name}</h3>
             {p.summary && <p className="text-muted-foreground truncate text-xs">{p.summary}</p>}
-            <div className="flex flex-wrap items-end justify-between gap-x-2">{price}<span className="text-muted-foreground text-xs whitespace-nowrap">{meta}</span></div>
+            <div className="flex flex-wrap items-end justify-between gap-x-2">{price}{soldOut ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">已售罄</span> : <span className="text-muted-foreground text-xs whitespace-nowrap">{meta}</span>}</div>
           </div>
         </Card>
       </Link>
@@ -300,7 +300,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
       <Link to={`/product/${p.id}`} className={cn("group flex flex-col gap-2", soldOut && "opacity-60")}>
         {cover("rounded-lg", { aspectRatio: layout.imageRatio })}
         <h3 className="line-clamp-2 text-sm leading-snug font-medium">{p.name}</h3>
-        <div className="flex flex-wrap items-end justify-between gap-x-2">{price}<span className="text-muted-foreground text-xs whitespace-nowrap">{meta}</span></div>
+        <div className="flex flex-wrap items-end justify-between gap-x-2">{price}{soldOut ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">已售罄</span> : <span className="text-muted-foreground text-xs whitespace-nowrap">{meta}</span>}</div>
       </Link>
     );
 
