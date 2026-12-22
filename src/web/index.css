@@ -76,6 +76,8 @@
   body { @apply bg-background text-foreground antialiased; }
 }
 
+.prose-content, .rich-text { overflow-wrap: anywhere; word-break: break-word; }
+.prose-content table, .rich-text table { display: block; max-width: 100%; overflow-x: auto; }
 .prose-content img { max-width: 100%; border-radius: 0.5rem; }
 .prose-content a { text-decoration: underline; }
 .prose-content p { margin: 0.5rem 0; }
