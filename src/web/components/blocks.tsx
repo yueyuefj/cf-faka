@@ -174,18 +174,14 @@ function NoticeBlock({ p }: { p: NoticeProps }) {
   if (!html) return <Placeholder>公告内容为空（不会在前台显示）</Placeholder>;
   if (p.style === "banner")
     return (
-      <div className="bg-primary text-primary-foreground flex gap-3 rounded-lg px-4 py-3">
-        <Megaphone className="mt-0.5 size-5 shrink-0" />
+      <div className="rounded-3xl bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F]">
         <div className="prose-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
       </div>
     );
   return (
-    <Card>
-      <CardContent className="flex gap-3">
-        <Megaphone className="text-muted-foreground mt-0.5 size-5 shrink-0" />
-        <div className="prose-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
-      </CardContent>
-    </Card>
+    <div className="rounded-3xl bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F]">
+      <div className="prose-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
   );
 }
 
