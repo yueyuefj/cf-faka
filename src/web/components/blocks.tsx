@@ -284,11 +284,11 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
   if (layout.cardStyle === "list")
     return (
       <Link to={`/product/${p.id}`} className={cn("group", soldOut && "opacity-60")}>
-        <Card className="flex-row items-center gap-4 p-3 transition-shadow group-hover:shadow-md">
-          {cover("size-20 shrink-0 rounded-md")}
+        <Card className="flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">
+          {cover("size-14 shrink-0 rounded-md")}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="truncate font-medium">{p.name}</h3>
-            {p.summary && <p className="text-muted-foreground truncate text-xs">{p.summary}</p>}
+            
             <div className="flex flex-wrap items-end justify-between gap-x-2">{price}{soldOut ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">已售罄</span> : <span className="text-muted-foreground text-xs whitespace-nowrap">{meta}</span>}</div>
           </div>
         </Card>
