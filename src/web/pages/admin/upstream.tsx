@@ -201,7 +201,7 @@ export default function UpstreamPage() {
 /* ------------------------------ 浏览上游商品并导入 ------------------------------ */
 
 function BrowseDialog({ source, onClose }: { source: Source; onClose: (changed: boolean) => void }) {
-  const { data, error, loading } = useAsync(() => api<{ items: UpstreamItem[] }>(`/api/admin/upstream/sources/${source.id}/catalog`), [source.id]);
+  const { data, error, loading } = useAsync(() => api<{ items: UpstreamItem[]; currency?: string; rate?: number }>(`/api/admin/upstream/sources/${source.id}/catalog`), [source.id]);
   const { data: cats } = useAsync(() => api<{ id: number; name: string }[]>("/api/admin/categories"));
   const [picked, setPicked] = useState<string[]>([]);
   const [kw, setKw] = useState("");
@@ -259,7 +259,7 @@ function BrowseDialog({ source, onClose }: { source: Source; onClose: (changed: 
                       {i.category}{i.input_label && ` · 需填写：${i.input_label}`}{i.bound && " · 已绑定"}{!i.available && " · 上游不可用"}
                     </div>
                   </TableCell>
-                  <TableCell className="tabular-nums">{yuan(i.cost)}</TableCell>
+                  <TableCell className="tabular-nums">{data?.currency && data.currency !== "¥" ? `${data.currency}${(i.cost / 100 / (data.rate || 1)).toFixed(2)}` : yuan(i.cost)}</TableCell>
                   <TableCell className="tabular-nums">{yuan(i.suggested_price)}</TableCell>
                   <TableCell>{stockText(i.stock)}</TableCell>
                   <TableCell><Badge variant="outline">{i.delivery === "auto" ? "自动" : "人工"}</Badge></TableCell>

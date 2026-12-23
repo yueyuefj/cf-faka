@@ -112,6 +112,8 @@ export interface UpstreamPlugin {
   author?: string;
   homepage?: string;
   baseUrlPlaceholder?: string;
+  /** 上游计价货币符号，如 $（默认 ¥） */
+  currency?: string;
   fields: PluginField[];
   features?: {
     /** 上游会回调通知发货（需要站点地址为 https） */

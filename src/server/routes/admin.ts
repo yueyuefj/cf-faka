@@ -695,7 +695,8 @@ admin.get("/upstream/sources/:id/catalog", async (c) => {
     const imported = new Set(
       (await c.get("platform").db.all<{ ref: string }>(`SELECT ref FROM upstream_bindings WHERE source_id=?`, [src.id])).map((r) => r.ref),
     );
-    return c.json({ items: items.map((i) => ({ ...i, description: undefined, bound: imported.has(i.ref), suggested_price: markupPrice(src, i.cost) })) });
+    const rate = Number(JSON.parse(src.credentials || "{}").rate) || 1;
+    return c.json({ currency: getPlugin(src.type)?.currency || "¥", rate, items: items.map((i) => ({ ...i, description: undefined, bound: imported.has(i.ref), suggested_price: markupPrice(src, i.cost) })) });
   } catch (e: any) {
     return c.json({ error: `获取上游商品失败：${e?.message || e}` }, 400);
   }

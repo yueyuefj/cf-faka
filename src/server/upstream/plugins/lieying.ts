@@ -194,6 +194,7 @@ version: "1.0.0",
 description: "对接猎鹰卖号系统 API（HMAC 签名），死号自动退款，账号文件自动下载交付",
 help: "联系猎鹰管理员或在主站 Telegram 机器人「申请 API Key」获取 App Key 和 App Secret。采购从账户余额扣款，死号差额自动退回；发货为 txt/zip 文件，系统自动下载后交付（文件仅保留 24 小时，系统会及时抓取）。文档未注明币种：若余额为人民币汇率填 1，若为 USDT 填实际汇率。",
 baseUrlPlaceholder: "https://lieyingtg.com",
+currency: "$",
 fields: [
 { key: "app_key", label: "App Key", required: true},
 { key: "app_secret", label: "App Secret", type: "password", required: true},
