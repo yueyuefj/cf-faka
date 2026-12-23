@@ -205,9 +205,11 @@ function BrowseDialog({ source, onClose }: { source: Source; onClose: (changed: 
   const { data: cats } = useAsync(() => api<{ id: number; name: string }[]>("/api/admin/categories"));
   const [picked, setPicked] = useState<string[]>([]);
   const [kw, setKw] = useState("");
+  const [country, setCountry] = useState("");
   const [category, setCategory] = useState("");
   const [importing, setImporting] = useState(false);
-  const list = useMemo(() => (data?.items || []).filter((i) => !kw || i.name.includes(kw) || i.category.includes(kw)), [data, kw]);
+  const countries = useMemo(() => [...new Set((data?.items || []).map((i) => i.category).filter(Boolean))], [data]);
+  const list = useMemo(() => (data?.items || []).filter((i) => (!country || i.category === country) && (!kw || i.name.includes(kw) || i.category.includes(kw))), [data, kw, country]);
   const selectable = list.filter((i) => i.available && !i.bound);
 
   const doImport = async () => {
@@ -231,9 +233,12 @@ function BrowseDialog({ source, onClose }: { source: Source; onClose: (changed: 
           <DialogTitle>上游商品 · {source.name}</DialogTitle>
           <DialogDescription>勾选一个或多个商品导入为本店商品，售价按加价规则计算并跟随进价自动调整。已绑定的商品不能重复导入。</DialogDescription>
         </DialogHeader>
-        <div className="relative">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-          <Input className="pl-9" placeholder="搜索商品或分类" value={kw} onChange={(e) => setKw(e.target.value)} />
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+            <Input className="pl-9" placeholder="搜索商品" value={kw} onChange={(e) => setKw(e.target.value)} />
+          </div>
+          <SimpleSelect className="flex-1" value={country} onChange={setCountry} placeholder="全部国家" options={[{ value: "", label: "全部国家" }, ...countries.map((c) => ({ value: c, label: c }))]} />
         </div>
         {loading ? <Loader2 className="mx-auto my-10 animate-spin" /> : error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : (
           <Table>
