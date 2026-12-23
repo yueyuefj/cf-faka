@@ -24,7 +24,7 @@ function decodeEntities(s: string): string {
 }
 
 export function didipifaAdapter(baseUrl: string, cred: Record<string, string>): UpstreamAdapter {
-  const base = baseUrl.replace(/\/+$/, "");
+  const base = baseUrl.replace(/\/+$/, "").replace(/\/api\/v1$/, "");
 
   async function req(method: string, path: string, body?: unknown) {
     let res: Response;
