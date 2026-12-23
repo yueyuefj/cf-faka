@@ -290,7 +290,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
   if (layout.cardStyle === "list")
     return (
       <Link to={`/product/${p.id}`} className={cn("group", soldOut && "opacity-60")}>
-        <Card className="relative flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">{p.featured ? <span className="absolute -top-[5px] -left-[5px] z-10 h-[62px] w-[62px] overflow-hidden"><span className="absolute top-[13px] -left-[24px] block w-[84px] -rotate-45 bg-[#42d29d] text-center text-[11px] leading-4 font-semibold text-white shadow"><span className="absolute top-full left-0 border-[3px] border-transparent border-t-[#30ca92] border-l-[#30ca92]" /><span className="absolute top-full right-0 border-[3px] border-transparent border-t-[#30ca92] border-r-[#30ca92]" />推荐</span></span> : null}
+        <Card className="relative flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">{p.featured ? <span className="absolute -top-[5px] -left-[5px] z-10 h-[75px] w-[75px] overflow-hidden text-right"><span className="absolute top-[19px] -left-[21px] block w-[100px] -rotate-45 bg-[#42d29d] text-center text-[13px] leading-5 font-semibold text-white shadow-[0_0_8px_rgba(71,77,86,0.08)]"><span className="absolute top-full left-0 -z-[1] border-[3px] border-transparent border-t-[#30ca92] border-l-[#30ca92]" /><span className="absolute top-full right-0 -z-[1] border-[3px] border-transparent border-t-[#30ca92] border-r-[#30ca92]" />推荐</span></span> : null}
           {cover("size-14 shrink-0 rounded-md")}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="truncate text-sm font-normal">{p.name}</h3>
