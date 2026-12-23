@@ -199,14 +199,20 @@ export async function startPayment(ctx: ReqCtx, orderNo: string, channelId?: unk
   }
 }
 
-/** 链上收款等本地监听型通道：买家停留在订单页轮询时顺带查询到账（按通道节流） */
-export async function refreshPending(platform: Platform, order: any, origin: string) {
+/**
+ * 链上收款等本地监听型通道：买家停留在订单页轮询时顺带查询到账（按通道节流）。
+ * force=true 是买家点「我已付款」主动查：节流放宽到 3 秒（防连点重复打 TronGrid），其余逻辑相同。
+ */
+export async function refreshPending(platform: Platform, order: any, origin: string, force = false) {
   if (order.status !== "pending" || !order.channel_id) return order;
   const db = platform.db;
   const ch = await db.first<any>(`SELECT driver FROM payment_channels WHERE id=?`, [order.channel_id]);
   if (!ch || !DRIVERS[ch.driver]?.watch) return order;
-  const n = await watchPayments(platform, origin, { channelId: order.channel_id }).catch(() => 0);
-  if (!n) return order;
+  const n = await watchPayments(platform, origin, {
+    channelId: order.channel_id,
+    interval: force ? 3_000 : undefined,
+  }).catch(() => 0);
+  if (!n && !force) return order;
   return (await db.first<any>(`SELECT * FROM orders WHERE id=?`, [order.id])) ?? order;
 }
 

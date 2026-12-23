@@ -129,6 +129,22 @@ shop.get("/orders/:no", async (c) => {
   return c.json(await publicOrder(db, order, !!ok));
 });
 
+/** 买家点「我已付款」：立刻查一次链上到账（通道级 3 秒节流防刷），返回最新订单状态 */
+shop.post("/orders/:no/check-paid", async (c) => {
+  const platform = c.get("platform");
+  const db = platform.db;
+  const s = await getSettings(db);
+  const body = await c.req.json<any>().catch(() => ({}));
+  let order = await db.first<any>(`SELECT * FROM orders WHERE order_no=?`, [c.req.param("no")]);
+  if (!order) return c.json({ error: "订单不存在" }, 404);
+  const token = String(body.token || c.req.query("token") || "");
+  if (!token || !timingSafeEqual(token, await orderToken(order.order_no, s.jwt_secret))) {
+    return c.json({ error: "无权查询该订单" }, 403);
+  }
+  order = await refreshPending(platform, order, requestOrigin(c), true);
+  return c.json(await publicOrder(db, order, true));
+});
+
 shop.post("/orders/:no/pay", async (c) => {
   const body = await c.req.json<any>().catch(() => ({}));
   const r = await startPayment(reqCtx(c), c.req.param("no"), body.channel_id);

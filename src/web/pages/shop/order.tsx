@@ -46,6 +46,8 @@ export default function OrderPage() {
   const [error, setError] = useState("");
   const [action, setAction] = useState<Action | null>(null);
   const [paying, setPaying] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const lastCheck = useRef(0);
   const [channel, setChannel] = useState<number | null>(null);
   const autoPaid = useRef(false);
 
@@ -89,6 +91,27 @@ export default function OrderPage() {
       setPaying(false);
     }
   }, [order, channel, load]);
+
+  // 「我已付款」：立刻让服务端查一次链上到账；5 秒内重复点不重复查
+  const checkPaid = useCallback(async () => {
+    if (!order || checking) return;
+    if (Date.now() - lastCheck.current < 5000) {
+      toast.info("刚查过，链上确认约 1 分钟，请稍后再点");
+      return;
+    }
+    lastCheck.current = Date.now();
+    setChecking(true);
+    try {
+      const o = await api<Order>(`/api/orders/${order.order_no}/check-paid`, { json: { token } });
+      setOrder(o);
+      if (o.status === "pending") toast.info("暂未到账，链上确认约 1 分钟，请稍后再试");
+      else toast.success("付款成功");
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setChecking(false);
+    }
+  }, [order, checking, token]);
 
   useEffect(() => {
     if (order?.status === "pending" && sp.get("autopay") && !autoPaid.current && order.token) {
@@ -192,7 +215,14 @@ export default function OrderPage() {
                 </Button>
               </>
             )}
-            <Button variant="ghost" className="w-full" onClick={load}><RefreshCw />我已支付，刷新状态</Button>
+            {action?.type === "crypto" || info?.channels.find((c) => c.id === order.channel_id)?.driver === "tron" ? (
+              <Button className="w-full" size="lg" onClick={checkPaid} disabled={checking}>
+                {checking ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                {checking ? "正在查到账…" : "我已付款"}
+              </Button>
+            ) : (
+              <Button variant="ghost" className="w-full" onClick={load}><RefreshCw />我已支付，刷新状态</Button>
+            )}
           </CardContent>
         </Card>
       )}
