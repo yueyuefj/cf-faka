@@ -40,7 +40,7 @@ export interface PurchaseInput {
 
 export interface UpstreamAdapter {
   test(): Promise<{ name: string; balance: string }>;
-  catalog(): Promise<UpstreamItem[]>;
+  catalog(fast?: boolean): Promise<UpstreamItem[]>;
   purchase(input: PurchaseInput): Promise<PurchaseResult>;
   /** remote 为下单时上游返回的订单标识 */
   query(input: PurchaseInput & { remote: string }): Promise<PurchaseResult>;

@@ -691,7 +691,7 @@ admin.get("/upstream/sources/:id/catalog", async (c) => {
   const src = await sourceOr404(c);
   if (!src) return c.json({ error: "货源不存在" }, 404);
   try {
-    const items = await adapterFor(src).catalog();
+    const items = await adapterFor(src).catalog(true);
     const imported = new Set(
       (await c.get("platform").db.all<{ ref: string }>(`SELECT ref FROM upstream_bindings WHERE source_id=?`, [src.id])).map((r) => r.ref),
     );
