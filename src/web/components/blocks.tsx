@@ -254,8 +254,8 @@ function Categories({ style, items, value, onChange }: { style: ProductsProps["c
           style={value === c.id
             ? { background: "var(--primary)", color: "var(--primary-foreground)", borderColor: "transparent" }
             : { background: "color-mix(in srgb, var(--primary) 7%, white)", color: "color-mix(in srgb, var(--primary) 72%, black)", borderColor: "color-mix(in srgb, var(--primary) 20%, white)" }}
-          className="rounded-full border px-4 py-1.5 text-sm font-bold transition-colors">
-          {c.name}
+          className="relative overflow-hidden rounded-full border px-4 py-1.5 text-sm font-bold transition-colors">
+          {value === c.id && <span className="pointer-events-none absolute -right-1 -bottom-2 text-2xl font-black text-white/30">✓</span>}{c.name}
         </button>
       ))}
     </div>
