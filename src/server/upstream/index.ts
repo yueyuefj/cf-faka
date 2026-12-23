@@ -1,3 +1,4 @@
+import { apiccPlugin } from "./plugins/apicc";
 import { acgFakaPlugin } from "./plugins/acg-faka";
 import { cfFakaPlugin } from "./plugins/cf-faka";
 import { daxiPlugin } from "./plugins/daxi";
@@ -9,7 +10,7 @@ import type { PluginContext, UpstreamAdapter, UpstreamPlugin } from "./types";
 /**
  * 已安装的货源插件。新增插件：在 plugins/ 下新建文件，导出一个 UpstreamPlugin，然后加到这里。
  */
-export const PLUGINS: UpstreamPlugin[] = [dujiaoNextPlugin, acgFakaPlugin, cfFakaPlugin, didipifaPlugin, daxiPlugin, lieyingPlugin];
+export const PLUGINS: UpstreamPlugin[] = [dujiaoNextPlugin, acgFakaPlugin, cfFakaPlugin, didipifaPlugin, daxiPlugin, lieyingPlugin, apiccPlugin];
 
 export function getPlugin(id: string) {
   return PLUGINS.find((p) => p.id === id) || null;
