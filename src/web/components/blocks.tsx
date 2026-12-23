@@ -290,7 +290,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
 
   if (layout.cardStyle === "list")
     return (
-      <Link to={`/product/${p.id}`} onClick={soldOut ? (e) => { e.preventDefault(); toast.error("商品缺货"); } : undefined} className={cn("group", soldOut && "opacity-60")}>
+      <Link to={`/product/${p.id}`} onClick={soldOut ? (e) => { e.preventDefault(); toast.error("商品缺货，我们正在加紧备货。"); } : undefined} className={cn("group", soldOut && "opacity-60")}>
         <Card className="relative flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">{p.featured ? <span className="absolute -top-[5px] -left-[5px] z-10 h-[60px] w-[60px] overflow-hidden text-right"><span className="absolute top-[15px] -left-[17px] block w-[80px] -rotate-45 bg-[#42d29d] text-center text-[11px] leading-4 font-semibold text-white shadow-[0_0_8px_rgba(71,77,86,0.08)]"><span className="absolute top-full left-0 -z-[1] border-[3px] border-transparent border-t-[#30ca92] border-l-[#30ca92]" /><span className="absolute top-full right-0 -z-[1] border-[3px] border-transparent border-t-[#30ca92] border-r-[#30ca92]" />推荐</span></span> : null}
           {cover("size-14 shrink-0 rounded-md")}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -312,7 +312,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
     );
 
   return (
-    <Link to={`/product/${p.id}`} onClick={soldOut ? (e) => { e.preventDefault(); toast.error("商品缺货"); } : undefined} className={cn("group", soldOut && "opacity-60")}>
+    <Link to={`/product/${p.id}`} onClick={soldOut ? (e) => { e.preventDefault(); toast.error("商品缺货，我们正在加紧备货。"); } : undefined} className={cn("group", soldOut && "opacity-60")}>
       <Card className="h-full gap-0 overflow-hidden py-0 transition-shadow group-hover:shadow-md">
         {cover("", { aspectRatio: layout.imageRatio })}
         <CardContent className="flex flex-1 flex-col gap-2 p-4">
