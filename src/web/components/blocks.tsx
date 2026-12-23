@@ -174,12 +174,12 @@ function NoticeBlock({ p }: { p: NoticeProps }) {
   if (!html) return <Placeholder>公告内容为空（不会在前台显示）</Placeholder>;
   if (p.style === "banner")
     return (
-      <div className="rounded-3xl border border-[#C9DBF7] bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F] shadow-[0_4px_14px_rgba(79,172,254,0.18)]">
+      <div className="rounded-3xl border px-5 py-3 shadow-[0_4px_14px_rgba(79,172,254,0.18)]" style={{ background: "color-mix(in srgb, var(--primary) 7%, white)", borderColor: "color-mix(in srgb, var(--primary) 28%, white)", color: "color-mix(in srgb, var(--primary) 72%, black)" }}>
         <div className="prose-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
       </div>
     );
   return (
-    <div className="rounded-3xl border border-[#C9DBF7] bg-[#F4F7FF] px-5 py-3 text-[#2B4A7F] shadow-[0_4px_14px_rgba(79,172,254,0.18)]">
+    <div className="rounded-3xl border px-5 py-3 shadow-[0_4px_14px_rgba(79,172,254,0.18)]" style={{ background: "color-mix(in srgb, var(--primary) 7%, white)", borderColor: "color-mix(in srgb, var(--primary) 28%, white)", color: "color-mix(in srgb, var(--primary) 72%, black)" }}>
       <div className="prose-content text-sm" dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
@@ -224,8 +224,8 @@ function ProductsBlock({ p, theme, catalog, loading }: { p: ProductsProps; theme
         <Empty>暂无商品</Empty>
       ) : (
         <div className="space-y-6">{(catalog?.categories || []).map((c) => { const items = products.filter((x) => x.category_id === c.id); if (!items.length) return null; return (
-          <div key={c.id} className="space-y-3 rounded-2xl border border-[#DCE6F7] bg-white/60 p-3 shadow-[0_4px_14px_rgba(79,172,254,0.10)]">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-[#2B4A7F]"><span className="h-4 w-1 rounded bg-[#3778DD]" />{c.name}<span className="text-muted-foreground text-xs font-normal">{items.length} 件</span></h3>
+          <div key={c.id} className="space-y-3 rounded-2xl border bg-white/60 p-3 shadow-[0_4px_14px_rgba(79,172,254,0.10)]" style={{ borderColor: "color-mix(in srgb, var(--primary) 20%, white)" }}>
+            <h3 className="flex items-center gap-2 text-base font-semibold"><span className="bg-primary h-4 w-1 rounded" />{c.name}<span className="text-muted-foreground text-xs font-normal">{items.length} 件</span></h3>
             <div className={gridCls}>{items.map((x) => <ProductItem key={x.id} p={x} theme={theme} layout={p} />)}</div>
           </div>); })}
           {(() => { const rest = products.filter((x) => !(catalog?.categories || []).some((c) => c.id === x.category_id)); return rest.length ? <div className={gridCls}>{rest.map((x) => <ProductItem key={x.id} p={x} theme={theme} layout={p} />)}</div> : null; })()}
@@ -252,8 +252,8 @@ function Categories({ style, items, value, onChange }: { style: ProductsProps["c
       {items.map((c) => (
         <button key={c.id} onClick={() => onChange(c.id)}
           style={value === c.id
-            ? { background: "linear-gradient(90deg,#3778DD,#498BEB)", color: "#FFFFFF", borderColor: "transparent" }
-            : { background: "#F4F7FF", color: "#2B4A7F", borderColor: "#DCE6F7" }}
+            ? { background: "var(--primary)", color: "var(--primary-foreground)", borderColor: "transparent" }
+            : { background: "color-mix(in srgb, var(--primary) 7%, white)", color: "color-mix(in srgb, var(--primary) 72%, black)", borderColor: "color-mix(in srgb, var(--primary) 20%, white)" }}
           className="rounded-full border px-4 py-1.5 text-sm font-medium transition-colors">
           {c.name}
         </button>
