@@ -224,7 +224,7 @@ function ProductsBlock({ p, theme, catalog, loading }: { p: ProductsProps; theme
         <Empty>暂无商品</Empty>
       ) : (
         <div className="space-y-6">{(catalog?.categories || []).map((c) => { const items = products.filter((x) => x.category_id === c.id); if (!items.length) return null; return (
-          <div key={c.id} className="space-y-3 rounded-2xl border bg-white/60 p-3 shadow-[0_4px_14px_rgba(79,172,254,0.10)]" style={{ borderColor: "color-mix(in srgb, var(--primary) 20%, white)" }}>
+          <div key={c.id} className="space-y-3 rounded-2xl border p-3 shadow-[0_4px_14px_rgba(79,172,254,0.10)]" style={{ borderColor: "color-mix(in srgb, var(--primary) 20%, white)", background: "color-mix(in srgb, var(--primary) 4%, white)" }}>
             <h3 className="flex items-center gap-2 text-base font-semibold"><span className="bg-primary h-4 w-1 rounded" />{c.name}<span className="text-muted-foreground text-xs font-normal">{items.length} 件</span></h3>
             <div className={gridCls}>{items.map((x) => <ProductItem key={x.id} p={x} theme={theme} layout={p} />)}</div>
           </div>); })}
