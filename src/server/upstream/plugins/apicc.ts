@@ -44,12 +44,15 @@ export function apiccAdapter(baseUrl: string, cred: Record<string, string>): Ups
     },
 
     async catalog(): Promise<UpstreamItem[]> {
-      const [cate, list] = await Promise.all([
-        req("/api/v1/app/cate").catch(() => ({ list: [] })),
-        req("/api/v1/app/list", "POST", {}),
-      ]);
+      const cate = await req("/api/v1/app/cate").catch(() => ({ list: [] }));
       const cateName = new Map((cate.list || []).map((c: any) => [c.id, c.name]));
-      return (list.list || []).map((i: any) => ({
+      const ids = (cate.list || []).map((c: any) => c.id).filter(Boolean);
+      const lists = await Promise.all(
+        (ids.length ? ids : [undefined]).map((id) =>
+          req("/api/v1/app/list", "POST", id ? { cate_id: id } : {}).catch(() => ({ list: [] })),
+        ),
+      );
+      return lists.flatMap((l: any) => l.list || []).map((i: any) => ({
         ref: String(i.id),
         name: i.name,
         category: cateName.get(i.cate_id) || "接码",
