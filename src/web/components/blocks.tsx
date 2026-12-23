@@ -290,7 +290,7 @@ function ProductItem({ p, theme, layout }: { p: CatalogProduct; theme: Theme; la
   if (layout.cardStyle === "list")
     return (
       <Link to={`/product/${p.id}`} className={cn("group", soldOut && "opacity-60")}>
-        <Card className="relative flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">{p.featured ? <span className="absolute -top-3 -left-2 z-10 flex size-12 -rotate-12 flex-col items-center justify-center rounded-full border-[2.5px] border-red-600 bg-white/85 text-red-600 shadow-sm backdrop-blur-[1px]"><svg viewBox="0 0 24 24" className="size-4 -rotate-12" fill="none"><path d="M4 16c3-7 8-11 14-12-1 3-1 5 1 7-4 2-9 4-15 5Z" fill="#dc2626"/><rect x="3" y="15.5" width="15" height="3.6" rx="1.8" fill="#dc2626"/><circle cx="19.5" cy="12" r="2.4" fill="#dc2626"/></svg><span className="text-[11px] leading-none font-black tracking-widest">推荐</span></span> : null}
+        <Card className="relative flex-row items-center gap-3 p-2.5 transition-shadow group-hover:shadow-md">{p.featured ? <span className="absolute -top-[5px] -left-[5px] z-10 h-[75px] w-[75px] overflow-hidden"><span className="absolute top-[19px] -left-[21px] block w-[100px] -rotate-45 bg-[#42d29d] text-center text-[13px] leading-5 font-semibold text-white shadow">推荐</span></span> : null}
           {cover("size-14 shrink-0 rounded-md")}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="truncate text-sm font-normal">{p.name}</h3>
